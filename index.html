@@ -373,7 +373,7 @@
   <header>
     <div class="header-inner">
       <div>
-        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v65</span></h1>
+        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v66-clean</span></h1>
         <p>Latest-First Announcements, Broker Targets & Verified Original Source Links</p>
       </div>
       <div class="row">
@@ -1214,6 +1214,73 @@
         return s && hay.includes(s);
       });
     }
+
+    const BLOCKED_DOMAINS = [
+      'bookmyshow.com', 'in.bookmyshow.com', 'paytm.com/movies', 'district.in',
+      'imdb.com', 'rottentomatoes.com', 'justwatch.com', 'filmibeat.com',
+      'bollywoodhungama.com', 'pinkvilla.com', 'koimoi.com', 'sacnilk.com',
+      'spotify.com', 'gaana.com', 'jiosaavn.com', 'zomato.com/events'
+    ];
+    const JUNK_TEXT_RE = /\b(cinema|movie tickets|showtimes|box office collection|ott release|trailer|song lyrics|horoscope|zodiac|astrology|pvr:\s|inox:|cinepolis|concert tickets|stand-up comedy|wedding venue)\b/i;
+    const EQUITY_SIGNAL_RE = /\b(nse|bse|sensex|nifty|share|shares|stock|stocks|ipo|fpo|demerger|merger|buyback|dividend|bonus|split|esop|allotment|q1|q2|q3|q4|fy2[5-9]|earnings|profit|revenue|order win|contract|target price|brokerage|upgrade|downgrade|fii|dii|mutual fund|promoter|market cap|ltp|listing|announces|filing|sebi|warrants|rights issue|delisting|stake)\b/i;
+
+    function isBlockedNonStockItem(title, link, publisher, source, isWatchlistQuery) {
+      const host = (() => {
+        try { return new URL(link || '').hostname.replace(/^www\./, '').toLowerCase(); }
+        catch { return ''; }
+      })();
+      const pubLower = (publisher || '').toLowerCase();
+      const srcLower = (source || '').toLowerCase();
+      if (BLOCKED_DOMAINS.some(d => host === d || host.endsWith('.' + d) || pubLower.includes('bookmyshow') || srcLower.includes('bookmyshow'))) {
+        return true;
+      }
+      const combined = `${title || ''} ${publisher || ''} ${source || ''}`;
+      if (JUNK_TEXT_RE.test(combined)) return true;
+      if (isWatchlistQuery) {
+        // Watchlist items must either have equity context or explicit company/symbol match
+        const hasFinanceContext = EQUITY_SIGNAL_RE.test(combined) || /groww\.in|moneycontrol|economictimes|livemint|business-standard|ndtvprofit|cnbctv18|bseindia|nseindia|screener|trendlyne/i.test(host + ' ' + pubLower);
+        if (!hasFinanceContext && /\b(tsx futures|u\.s\. inflation|us inflation|nasdaq futures|dow futures|oil prices today)\b/i.test(combined)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function getCompanySearchTerms(sym) {
+      const s = (sym || '').trim().toUpperCase();
+      const map = {
+        'INFY': ['Infosys', 'INFY'],
+        'TCS': ['Tata Consultancy Services', 'TCS'],
+        'WIPRO': ['Wipro', 'WIPRO'],
+        'RELIANCE': ['Reliance Industries', 'RIL'],
+        'VEDL': ['Vedanta', 'VEDL'],
+        'HFCL': ['HFCL'],
+        'KAYNES': ['Kaynes Technology', 'KAYNES'],
+        'IFCI': ['IFCI'],
+        'MEESHO': ['Meesho'],
+        'HDFCBANK': ['HDFC Bank'],
+        'ICICIBANK': ['ICICI Bank'],
+        'SBIN': ['State Bank of India', 'SBI'],
+        'TATAMOTORS': ['Tata Motors']
+      };
+      const terms = new Set([s]);
+      if (map[s]) map[s].forEach(t => terms.add(t));
+      return Array.from(terms);
+    }
+
+    function matchesStockRelevance(sym, title, desc, link) {
+      const s = (sym || '').trim().toUpperCase();
+      if (!s) return true;
+      const hay = `${title || ''} ${desc || ''} ${link || ''}`.toLowerCase();
+      const terms = getCompanySearchTerms(s).map(t => t.toLowerCase());
+      const directMatch = terms.some(t => {
+        if (t.length <= 2) return new RegExp(`(^|[^a-z0-9])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(hay);
+        return hay.includes(t);
+      });
+      if (!directMatch) return false;
+      return !isBlockedNonStockItem(title, link, '', '', true);
+    }
+
 
     function updateTodayCalBadge() {
       const now = new Date();
@@ -2129,7 +2196,9 @@
     async function fetchWatchlistStockNews(sym, silent = false) {
       const cleanSym = (sym || '').trim().toUpperCase();
       if (!cleanSym || !navigator.onLine) return 0;
-      const queryUrl = `https://news.google.com/rss/search?q=(${encodeURIComponent(cleanSym)}+OR+%22${encodeURIComponent(cleanSym)}%22)+(ESOP+OR+rights+OR+buyback+OR+demerger+OR+merger+OR+split+OR+bonus+OR+dividend+OR+capital+reduction+OR+warrants+OR+order+OR+NSE+OR+BSE+OR+site:groww.in)&hl=en-IN&gl=IN&ceid=IN:en`;
+      const terms = getCompanySearchTerms(cleanSym).map(t => `"${t}"`).join(' OR ');
+      const qExpr = `(${terms}) (stock OR share OR NSE OR BSE OR earnings OR order OR IPO OR dividend OR buyback OR demerger OR merger OR target)`;
+      const queryUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(qExpr)}&hl=en-IN&gl=IN&ceid=IN:en`;
       let added = 0;
       try {
         const items = await fetchRssViaJsonBridge(queryUrl);
@@ -2137,15 +2206,18 @@
           const link = (raw.link || '').trim();
           const rawTitle = (raw.title || '').replace(/<[^>]*>/g, '').trim();
           if (!rawTitle) continue;
+          const desc = (raw.description || '').replace(/<[^>]*>/g, '').trim();
+          const srcInfoPreview = extractSourceDetails(rawTitle, link, `Watchlist: ${cleanSym}`);
+          if (isBlockedNonStockItem(srcInfoPreview.cleanTitle, link, srcInfoPreview.publisher, srcInfoPreview.feedName, true)) continue;
+          if (!matchesStockRelevance(cleanSym, srcInfoPreview.cleanTitle, desc, link)) continue;
           const id = (link || rawTitle).toLowerCase().slice(0, 180);
           if (state.seenIds[id]) {
             const existing = state.news.find(n => n.id === id);
-            if (existing && !existing.watchTag) existing.watchTag = cleanSym;
+            if (existing && !existing.watchTag && matchesStockRelevance(cleanSym, existing.title, '', existing.link)) existing.watchTag = cleanSym;
             continue;
           }
-          const srcInfo = extractSourceDetails(rawTitle, link, `Watchlist: ${cleanSym}`);
+          const srcInfo = srcInfoPreview;
           const ts = parsePubDateTs(raw.pubDate);
-          const desc = (raw.description || '').replace(/<[^>]*>/g, '').trim();
           const category = classifyNews(srcInfo.cleanTitle, desc);
           const item = {
             id,
