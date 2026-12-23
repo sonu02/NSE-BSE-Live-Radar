@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nse-bse-radar-v65';
+const CACHE_NAME = 'nse-bse-radar-v65-v67-v68-v69';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {

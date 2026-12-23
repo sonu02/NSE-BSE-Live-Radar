@@ -373,7 +373,7 @@
   <header>
     <div class="header-inner">
       <div>
-        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v66-clean</span></h1>
+        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v69-india-deals</span></h1>
         <p>Latest-First Announcements, Broker Targets & Verified Original Source Links</p>
       </div>
       <div class="row">
@@ -1065,6 +1065,19 @@
         category: 'Corporate Action',
         url: 'https://news.google.com/rss/search?q=(SEBI+OR+%22board+meeting%22+OR+%22exchange+filing%22+OR+%22promoter+buying%22)+(NSE+OR+BSE)+when:3d&hl=en-IN&gl=IN&ceid=IN:en'
       }
+   ,
+      {
+        name: 'Indian Broker Calls & Targets (Motilal / Kotak / ICICI / HDFC)',
+        url: 'https://news.google.com/rss/search?q=(%22Motilal+Oswal%22+OR+%22Kotak+Institutional%22+OR+%22ICICI+Securities%22+OR+%22HDFC+Securities%22+OR+Nuvama+OR+IIFL)+(target+OR+buy+OR+sell+OR+upgrade+OR+downgrade)+when:3d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'NSE/BSE Bulk & Block Deals (Live)',
+        url: 'https://news.google.com/rss/search?q=(%22bulk+deal%22+OR+%22block+deal%22)+(NSE+OR+BSE+OR+India+stock+OR+shares)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'BSE / NSE Corporate Filings & Deals (Mint / ET / BS)',
+        url: 'https://news.google.com/rss/search?q=(site:livemint.com+OR+site:economictimes.indiatimes.com+OR+site:business-standard.com)+(%22bulk+deal%22+OR+%22block+deal%22+OR+%22target+price%22)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      }
     ];
 
     // Extract actual publisher/source name from Google News titles ("Headline - Publisher") or link domain
@@ -1221,7 +1234,28 @@
       'bollywoodhungama.com', 'pinkvilla.com', 'koimoi.com', 'sacnilk.com',
       'spotify.com', 'gaana.com', 'jiosaavn.com', 'zomato.com/events'
     ];
-    const JUNK_TEXT_RE = /\b(cinema|movie tickets|showtimes|box office collection|ott release|trailer|song lyrics|horoscope|zodiac|astrology|pvr:\s|inox:|cinepolis|concert tickets|stand-up comedy|wedding venue)\b/i;
+    const JUNK_TEXT_RE = /\b(cinema|movie tickets|showtimes|box office collection|ott release|trailer|song lyrics|horoscope|zodiac|astrology|pvr:\s|inox:|cinepolis|concert tickets|stand-up comedy|wedding venue|music composer|debut|rohit shetty|golmaal|shipbuilding clusters|coastal states|bonds climb|bargain buying|legacy brands|gen z|metro line|phase 2|kashigaon|company background)\b/i;
+    const STRICT_STOCK_RE = /\b(nse|bse|sensex|nifty|stock|stocks|share|shares|equity|equities|ipo|fpo|demerger|merger|buyback|dividend|bonus|split|esop|allotment|q[1-4]|fy2[4-9]|earnings|quarterly results|profit|revenue|order win|contract|target price|price target|target|brokerage|broker call|analyst call|initiate coverage|initiates coverage|overweight|underweight|equal-?weight|neutral|outperform|underperform|accumulate|reduce|buy rating|sell rating|hold rating|upgrade|downgrade|fii|dii|mutual fund|promoter|market cap|ltp|listing|sebi|warrants|rights issue|delisting|stake|cfo resigns|ceo resigns|md resigns|board meeting|valuation|fundraise|fundraising|jefferies|morgan stanley|goldman sachs|citigroup|citi|ubs|nomura|bofa|bank of america|jpmorgan|jp morgan|macquarie|clsa|hsbc|motilal oswal|kotak institutional|icici securities|hdfc securities|nuvama|jm financial|amBit|ambit|iifl|axis capital|edelweiss|sharekhan)\b/i;
+    
+    function isBrokerTargetHeadline(title, desc) {
+      const t = `${title || ''} ${desc || ''}`.toLowerCase();
+      return /(target price|price target|brokerage|broker call|analyst call|initiates? coverage|overweight|underweight|outperform|underperform|accumulate|buy rating|sell rating|hold rating|upgrade|downgrade|jefferies|morgan stanley|goldman sachs|nomura|ubs|bofa|jpmorgan|macquarie|clsa|motilal oswal|nuvama|iifl)/i.test(t);
+    }
+
+    function isStrictStockHeadline(title, link, publisher, source, watchTag) {
+      const comb = `${title || ''} ${publisher || ''} ${source || ''}`.toLowerCase();
+      if (/\b(bulk deal|block deal|stake purchase|target price|price target|brokerage|upgrade|downgrade)\b/i.test(comb) && !isBlockedNonStockItem(title, link, publisher, source, !!watchTag)) {
+        return true;
+      }
+      const text = `${title || ''} ${publisher || ''} ${source || ''}`.trim();
+      if (!text) return false;
+      if (/^company background\s*[:>-]/i.test(text)) return false;
+      if (STRICT_STOCK_RE.test(text)) return true;
+      if (watchTag && typeof matchesStockRelevance === 'function') {
+        return matchesStockRelevance(watchTag, title, '', link);
+      }
+      return false;
+    }
     const EQUITY_SIGNAL_RE = /\b(nse|bse|sensex|nifty|share|shares|stock|stocks|ipo|fpo|demerger|merger|buyback|dividend|bonus|split|esop|allotment|q1|q2|q3|q4|fy2[5-9]|earnings|profit|revenue|order win|contract|target price|brokerage|upgrade|downgrade|fii|dii|mutual fund|promoter|market cap|ltp|listing|announces|filing|sebi|warrants|rights issue|delisting|stake)\b/i;
 
     function isBlockedNonStockItem(title, link, publisher, source, isWatchlistQuery) {
@@ -1363,7 +1397,8 @@
       }
       save();
       renderTickerBanner();
-      renderActiveTab();
+      try { pruneNonStockItems(); } catch(e) {}
+    renderActiveTab();
       fetchLiveTickerPrices();
     }
 
@@ -1770,6 +1805,8 @@
 
     function pushToNotifInbox(item) {
       if (!item || !item.title) return;
+      if (typeof isBlockedNonStockItem === 'function' && isBlockedNonStockItem(item.title, item.link || '', item.publisher || '', item.source || '', !!item.watchTag)) return;
+      if (typeof isStrictStockHeadline === 'function' && !isStrictStockHeadline(item.title, item.link || '', item.publisher || '', item.source || '', item.watchTag || '')) return;
       if (!Array.isArray(state.notifInbox)) state.notifInbox = [];
       const id = (item.id || item.link || item.title).toLowerCase().slice(0, 180);
       const ts = item.ts || Date.now();
@@ -2230,7 +2267,8 @@
             ts,
             dateKey: getLocalDateKey(ts)
           };
-          state.seenIds[id] = true;
+          if (isBlockedNonStockItem(item.title, item.link, item.publisher, item.source, !!item.watchTag) || !isStrictStockHeadline(item.title, item.link, item.publisher, item.source, item.watchTag || '')) continue;
+            state.seenIds[id] = true;
           state.news.unshift(item);
           pushToNotifInbox(item);
           added++;
@@ -2401,6 +2439,7 @@
               ts,
               dateKey: getLocalDateKey(ts)
             };
+            if (isBlockedNonStockItem(item.title, item.link, item.publisher, item.source, !!item.watchTag) || !isStrictStockHeadline(item.title, item.link, item.publisher, item.source, item.watchTag || '')) continue;
             state.seenIds[id] = true;
             state.news.unshift(item);
             pushToNotifInbox(item);
@@ -2442,7 +2481,8 @@
                   syncedAt: batchSyncTs,
                   dateKey: getLocalDateKey(ts)
                 };
-                state.seenIds[id] = true;
+                if (isBlockedNonStockItem(item.title, item.link, item.publisher, item.source, !!item.watchTag) || !isStrictStockHeadline(item.title, item.link, item.publisher, item.source, item.watchTag || '')) continue;
+            state.seenIds[id] = true;
                 state.news.unshift(item);
                 pushToNotifInbox(item);
                 addedCount++;
@@ -2476,7 +2516,8 @@
               const desc = (raw.description || '').replace(/<[^>]*>/g, '').trim();
               const category = classifyNews(srcInfo.cleanTitle, desc);
               const item = { id, title: srcInfo.cleanTitle, link, publisher: srcInfo.publisher, source: srcInfo.feedName, category, ts, syncedAt: batchSyncTs, dateKey: getLocalDateKey(ts) };
-              state.seenIds[id] = true;
+              if (isBlockedNonStockItem(item.title, item.link, item.publisher, item.source, !!item.watchTag) || !isStrictStockHeadline(item.title, item.link, item.publisher, item.source, item.watchTag || '')) continue;
+            state.seenIds[id] = true;
               state.news.unshift(item);
               pushToNotifInbox(item);
               addedCount++;
