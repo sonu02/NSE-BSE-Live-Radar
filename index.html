@@ -373,7 +373,7 @@
   <header>
     <div class="header-inner">
       <div>
-        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v69-india-deals</span></h1>
+        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v71-sync-fix</span></h1>
         <p>Latest-First Announcements, Broker Targets & Verified Original Source Links</p>
       </div>
       <div class="row">
@@ -603,6 +603,7 @@
           savedAt: Date.now()
         };
         localStorage.setItem(META_KEY, JSON.stringify(meta));
+        if (typeof pushCloudState === 'function' && !window._suppressCloudPush) pushCloudState(false);
       } catch (e) {}
     }
 
@@ -1130,6 +1131,141 @@
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const day = String(d.getDate()).padStart(2, '0');
       return `${y}-${m}-${day}`;
+    }
+
+    
+    // === Cross-Device Cloud Sync (PC Chrome <-> Mobile) via Google Apps Script ===
+    const CLOUD_SYNC_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbwv3Zb1_KcRerajF_DT6r85p3XIabVX7Fo4MyPT9dpyTXELEIde11VBl8oYte1M_-U/exec';
+    let _cloudPushTimer = null;
+    let _cloudPullInFlight = false;
+
+    function getCloudSyncEndpoint() {
+      return ((state && state.gasProxyUrl) || CLOUD_SYNC_URL_DEFAULT).trim();
+    }
+
+    function getCloudSyncId() {
+      return ((state && state.cloudSyncId) || 'main').trim() || 'main';
+    }
+
+    function buildCloudMeta() {
+      return {
+        watchlist: Array.isArray(state.watchlist) ? state.watchlist : [],
+        tickerStocks: Array.isArray(state.tickerStocks) ? state.tickerStocks : [],
+        hiddenTickerStocks: Array.isArray(state.hiddenTickerStocks) ? state.hiddenTickerStocks : [],
+        tickerSpeed: state.tickerSpeed || 12,
+        tickerColor: state.tickerColor || 'dark',
+        pollMs: state.pollMs || 60000,
+        light: !!state.light,
+        updatedAt: state.cloudUpdatedAt || Date.now()
+      };
+    }
+
+    async function pushCloudState(immediate = false) {
+      if (!navigator.onLine) return;
+      const run = async () => {
+        try {
+          const ep = getCloudSyncEndpoint();
+          if (!ep || !ep.startsWith('http')) return;
+          const sid = getCloudSyncId();
+          state.cloudUpdatedAt = Date.now();
+          const payload = buildCloudMeta();
+          const sep = ep.includes('?') ? '&' : '?';
+          // POST text/plain avoids CORS preflight on Google Apps Script
+          const r = await fetch(`${ep}${sep}action=save_state`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ syncId: sid, data: payload })
+          });
+          if (!r.ok) throw new Error('POST failed');
+          const res = await r.json().catch(() => null);
+          if (res && res.ok) {
+            state.cloudUpdatedAt = res.updatedAt || state.cloudUpdatedAt;
+            try { localStorage.setItem(META_KEY, JSON.stringify({ ...payload, savedAt: Date.now() })); } catch {}
+          }
+        } catch (err) {
+          // Fallback GET save_state for strict mobile browsers
+          try {
+            const ep = getCloudSyncEndpoint();
+            const sid = getCloudSyncId();
+            const sep = ep.includes('?') ? '&' : '?';
+            const dataEnc = encodeURIComponent(JSON.stringify(buildCloudMeta()));
+            await fetch(`${ep}${sep}action=save_state&syncId=${encodeURIComponent(sid)}&data=${dataEnc}`, { cache: 'no-store' });
+          } catch {}
+        }
+      };
+      if (immediate) {
+        if (_cloudPushTimer) clearTimeout(_cloudPushTimer);
+        await run();
+      } else {
+        if (_cloudPushTimer) clearTimeout(_cloudPushTimer);
+        _cloudPushTimer = setTimeout(run, 1200);
+      }
+    }
+
+    async function pullCloudState(forceApply = false) {
+      if (!navigator.onLine || _cloudPullInFlight) return false;
+      _cloudPullInFlight = true;
+      try {
+        const ep = getCloudSyncEndpoint();
+        if (!ep || !ep.startsWith('http')) return false;
+        const sid = getCloudSyncId();
+        const sep = ep.includes('?') ? '&' : '?';
+        const r = await fetch(`${ep}${sep}action=get_state&syncId=${encodeURIComponent(sid)}&_t=${Date.now()}`, { cache: 'no-store' });
+        if (!r.ok) return false;
+        const res = await r.json().catch(() => null);
+        if (!res || !res.ok || !res.data) return false;
+        const remote = res.data;
+        const remoteTs = Number(remote.updatedAt || 0);
+        const localTs = Number(state.cloudUpdatedAt || 0);
+        if (!forceApply && remoteTs <= localTs) return false;
+
+        let changed = false;
+        if (Array.isArray(remote.watchlist) && JSON.stringify(remote.watchlist) !== JSON.stringify(state.watchlist)) {
+          state.watchlist = remote.watchlist;
+          changed = true;
+        }
+        if (Array.isArray(remote.tickerStocks) && JSON.stringify(remote.tickerStocks) !== JSON.stringify(state.tickerStocks)) {
+          state.tickerStocks = remote.tickerStocks;
+          changed = true;
+        }
+        if (Array.isArray(remote.hiddenTickerStocks)) {
+          state.hiddenTickerStocks = remote.hiddenTickerStocks;
+        }
+        if (remote.tickerSpeed && remote.tickerSpeed !== state.tickerSpeed) {
+          state.tickerSpeed = remote.tickerSpeed;
+          changed = true;
+        }
+        if (remote.tickerColor && remote.tickerColor !== state.tickerColor) {
+          state.tickerColor = remote.tickerColor;
+          changed = true;
+        }
+        if (remote.pollMs && remote.pollMs !== state.pollMs) {
+          state.pollMs = remote.pollMs;
+          changed = true;
+        }
+        if (typeof remote.light === 'boolean' && remote.light !== !!state.light) {
+          state.light = remote.light;
+          document.body.classList.toggle('light', state.light);
+          const tb = document.getElementById('themeBtn');
+          if (tb) tb.textContent = state.light ? '🌙' : '☀️';
+          changed = true;
+        }
+        state.cloudUpdatedAt = remoteTs || Date.now();
+        window._suppressCloudPush = true;
+        saveMetaOnly();
+        window._suppressCloudPush = false;
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+        if (changed) {
+          renderTickerBanner();
+          renderActiveTab();
+          fetchLiveTickerPrices().catch(() => {});
+        }
+        return changed;
+      } catch {
+        return false;
+      } finally {
+        _cloudPullInFlight = false;
+      }
     }
 
     function save() {
@@ -3099,7 +3235,7 @@
       state.pollMs = parseInt(ms, 10) || 60000;
       save();
       if (pollTimer) clearInterval(pollTimer);
-      pollTimer = setInterval(() => { checkDayRollover(false); fetchAllLiveFeeds(false); fetchLiveTickerPrices(); updateTodayCalBadge(); }, state.pollMs);
+      pollTimer = setInterval(() => { checkDayRollover(false); pullCloudState(false).catch(() => {}); fetchAllLiveFeeds(false); fetchLiveTickerPrices(); updateTodayCalBadge(); }, state.pollMs);
     }
 
     window.addEventListener('online', () => {
@@ -3113,6 +3249,7 @@
         checkDayRollover(false);
         updateTodayCalBadge();
         if (navigator.onLine) {
+          pullCloudState(false).catch(() => {});
           fetchAllLiveFeeds(false);
           fetchLiveTickerPrices();
         }
@@ -3171,6 +3308,7 @@
     }
     renderActiveTab();
     checkDayRollover(false);
+    pullCloudState(true).catch(() => {});
     fetchLiveTickerPrices();
     fetchAllLiveFeeds(false);
     setPollInterval(state.pollMs);

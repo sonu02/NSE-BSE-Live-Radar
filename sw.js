@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nse-bse-radar-v65-v67-v68-v69';
+const CACHE_NAME = 'nse-bse-radar-v71-sync-fix';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {
@@ -33,7 +33,9 @@ self.addEventListener('fetch', (e) => {
     url.includes('codetabs.com') ||
     url.includes('yahoo.com') ||
     url.includes('nseindia.com') ||
-    url.includes('bseindia.com')
+    url.includes('bseindia.com') ||
+    url.includes('script.google.com') ||
+    url.includes('script.googleusercontent.com')
   );
   if (isLiveApi || req.method !== 'GET') {
     e.respondWith(fetch(req, { cache: 'no-store' }));
