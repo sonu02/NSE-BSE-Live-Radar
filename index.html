@@ -2008,7 +2008,7 @@
         const enc = encodeURIComponent(busted);
         const encRaw = encodeURIComponent(rssUrl);
 
-        const customGas = (state && state.gasProxyUrl || '').trim();
+        const customGas = (state && state.gasProxyUrl || 'https://script.google.com/macros/s/AKfycbz6JnXkB_DepuOEsNCWu6Dd1gCRdPCW2vmgDWluU-4bVpldBES_lLqs3Nu9p3mtW5o/exec').trim();
         if (customGas && customGas.startsWith('http')) {
           try {
             const sep = customGas.includes('?') ? '&' : '?';
