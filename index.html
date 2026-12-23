@@ -373,7 +373,7 @@
   <header>
     <div class="header-inner">
       <div>
-        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v64</span></h1>
+        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v65</span></h1>
         <p>Latest-First Announcements, Broker Targets & Verified Original Source Links</p>
       </div>
       <div class="row">
@@ -2008,7 +2008,8 @@
         const enc = encodeURIComponent(busted);
         const encRaw = encodeURIComponent(rssUrl);
 
-        const customGas = (state && state.gasProxyUrl || 'https://script.google.com/macros/s/AKfycbwv3Zb1_KcRerajF_DT6r85p3XIabVX7Fo4MyPT9dpyTXELEIde11VBl8oYte1M_-U/exec').trim();
+        const DEFAULT_GAS_PROXY = 'https://script.google.com/macros/s/AKfycbwv3Zb1_KcRerajF_DT6r85p3XIabVX7Fo4MyPT9dpyTXELEIde11VBl8oYte1M_-U/exec';
+        const customGas = (state && state.gasProxyUrl || DEFAULT_GAS_PROXY).trim();
         if (customGas && customGas.startsWith('http')) {
           try {
             const sep = customGas.includes('?') ? '&' : '?';
@@ -2217,8 +2218,10 @@
       const cw = document.getElementById('contentUriWarn');
       if (cw) cw.style.display = 'block';
     }
+    const DEFAULT_GAS_PROXY = 'https://script.google.com/macros/s/AKfycbwv3Zb1_KcRerajF_DT6r85p3XIabVX7Fo4MyPT9dpyTXELEIde11VBl8oYte1M_-U/exec';
+    if (!state.gasProxyUrl) { state.gasProxyUrl = DEFAULT_GAS_PROXY; save(); }
     const gasInp = document.getElementById('gasProxyInput');
-    if (gasInp) gasInp.value = state.gasProxyUrl || '';
+    if (gasInp) gasInp.value = state.gasProxyUrl || DEFAULT_GAS_PROXY;
     const gasSt = document.getElementById('gasProxyStatus');
     if (gasSt) gasSt.textContent = state.gasProxyUrl ? '✅ Active (#1 Priority)' : 'Not set (using free bridges)';
     const waInp = document.getElementById('waNumberInput');
