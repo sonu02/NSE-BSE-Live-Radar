@@ -1,0 +1,3663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NSE/BSE Live Radar v75 • Live RSS Multi-Proxy Fix</title>
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1f2937;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #6366f1;
+      --primary-hover: #818cf8;
+      --primary-soft: rgba(99,102,241,0.16);
+      --success: #10b981;
+      --success-soft: rgba(16,185,129,0.16);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245,158,11,0.16);
+      --danger: #ef4444;
+      --danger-soft: rgba(239,68,68,0.16);
+      --border: #334155;
+      --shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+    body.light {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-2: #f8fafc;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-soft: #eef2ff;
+      --success-soft: #ecfdf5;
+      --warn-soft: #fffbeb;
+      --danger-soft: #fef2f2;
+      --border: #e2e8f0;
+      --shadow: 0 4px 16px rgba(15,23,42,0.08);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); padding-bottom: 56px; line-height: 1.45;
+      transition: background 0.2s, color 0.2s;
+    }
+    header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 55%, #312e81 100%);
+      color: #fff; padding: 14px 16px; position: sticky; top: 0; z-index: 40;
+      border-bottom: 1px solid rgba(255,255,255,0.12); box-shadow: 0 4px 16px rgba(0,0,0,0.28);
+    }
+    .header-inner { max-width: 1080px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    header h1 { margin: 0; font-size: 1.15rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    header p { margin: 2px 0 0; font-size: 0.74rem; opacity: 0.88; }
+    .live-dot { width: 10px; height: 10px; border-radius: 99px; background: #10b981; display: inline-block; box-shadow: 0 0 0 0 rgba(16,185,129,0.7); animation: pulse 1.8s infinite; }
+    .live-dot.offline { background: #ef4444; animation: none; }
+    @keyframes pulse {
+      0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.7); }
+      70% { box-shadow: 0 0 0 8px rgba(16,185,129,0); }
+      100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
+    }
+    .container { max-width: 1080px; margin: 14px auto; padding: 0 12px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px; margin-bottom: 12px; box-shadow: var(--shadow);
+    }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+    .stat-box { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .stat-label { font-size: 0.72rem; color: var(--muted); font-weight: 600; }
+    .stat-val { font-size: 1.08rem; font-weight: 800; margin-top: 2px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 8px; border-radius: 99px; font-size: 0.69rem; font-weight: 700; white-space: nowrap;
+    }
+    .b-primary { background: var(--primary-soft); color: #818cf8; }
+    body.light .b-primary { color: #4f46e5; }
+    .b-success { background: var(--success-soft); color: #10b981; }
+    .b-warn { background: var(--warn-soft); color: #f59e0b; }
+    .b-danger { background: var(--danger-soft); color: #ef4444; }
+    button {
+      background: var(--primary); color: #fff; border: none; border-radius: 9px;
+      padding: 7px 12px; font-size: 0.8rem; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; transition: 0.15s;
+    }
+    button:hover { background: var(--primary-hover); }
+    button.ghost { background: rgba(255,255,255,0.14); color: #fff; }
+    button.ghost:hover { background: rgba(255,255,255,0.24); }
+    button.sec { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+    button.sec:hover { border-color: var(--primary); }
+    button.danger { background: var(--danger); color: #fff; }
+    button.sm { padding: 5px 9px; font-size: 0.74rem; }
+    input[type="text"], input[type="date"], select {
+      background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 10px; font-size: 0.82rem;
+    }
+    .tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; }
+    .tabs button { background: var(--surface); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
+    .tabs button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .news-item {
+      background: var(--surface-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px; margin-bottom: 10px; transition: border-color 0.15s;
+    }
+    .news-item:hover { border-color: var(--primary); }
+    .news-title { font-size: 0.94rem; font-weight: 700; margin: 5px 0; color: var(--text); text-decoration: none; display: block; }
+    .news-title:hover { color: #818cf8; }
+    .news-meta { font-size: 0.74rem; color: var(--muted); display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .source-link { color: #818cf8; text-decoration: none; font-weight: 700; }
+    .source-link:hover { text-decoration: underline; }
+    body.light .source-link { color: #4f46e5; }
+    .chip-list { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 99px; padding: 5px 10px; font-size: 0.78rem; font-weight: 700;
+    }
+    .chip button { background: transparent; color: var(--danger); padding: 0 2px; font-size: 0.9rem; }
+    .date-header {
+      font-size: 0.8rem; font-weight: 800; color: #818cf8; background: var(--primary-soft);
+      padding: 6px 12px; border-radius: 8px; margin: 12px 0 8px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .toast-wrap {
+      position: fixed; right: 14px; bottom: 14px; z-index: 90;
+      display: flex; flex-direction: column; gap: 8px; max-width: 340px; width: calc(100% - 28px);
+    }
+    .toast {
+      background: #1e1b4b; color: #f8fafc; border: 1px solid #6366f1;
+      border-radius: 12px; padding: 11px 13px; box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      animation: slideIn 0.25s ease;
+    }
+    @keyframes slideIn { from { transform: translateY(16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+    .net-banner {
+      padding: 8px 12px; border-radius: 10px; font-size: 0.78rem; margin-bottom: 12px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .net-online { background: var(--success-soft); border: 1px solid #10b98166; color: var(--text); }
+    .net-offline { background: var(--danger-soft); border: 1px solid #ef444466; color: var(--text); }
+    /* Autocomplete dropdown for Watchlist */
+    .suggest-wrap { position: relative; flex: 1; min-width: 200px; }
+    .suggest-wrap input { width: 100%; }
+    .suggest-list {
+      position: absolute; top: 100%; left: 0; right: 0; z-index: 50;
+      background: var(--surface); border: 1px solid var(--primary);
+      border-radius: 10px; margin-top: 4px; max-height: 240px; overflow-y: auto;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.45); display: none;
+    }
+    .suggest-list.open { display: block; }
+    .suggest-item {
+      padding: 9px 12px; font-size: 0.84rem; cursor: pointer;
+      display: flex; justify-content: space-between; align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-item:hover { background: var(--primary-soft); }
+    .suggest-sym { font-weight: 800; color: var(--text); }
+    .suggest-name { font-size: 0.75rem; color: var(--muted); }
+    /* Top Notification Bell & Live Alerts Inbox Drawer */
+    .notif-bell-btn { position: relative; }
+    .notif-badge-dot {
+      position: absolute; top: -5px; right: -5px;
+      background: #ef4444; color: #fff; font-size: 0.62rem; font-weight: 800;
+      min-width: 17px; height: 17px; border-radius: 99px;
+      display: none; align-items: center; justify-content: center; padding: 0 4px;
+      border: 2px solid #1e1b4b;
+    }
+    .notif-badge-dot.show { display: inline-flex; }
+    .notif-modal-bg {
+      position: fixed; inset: 0; background: rgba(2, 6, 23, 0.82);
+      z-index: 99999; display: none; align-items: flex-start; justify-content: center;
+      padding: 18px 12px; overflow-y: auto;
+    }
+    .notif-modal-bg.open { display: flex !important; }
+    .notif-drawer {
+      width: min(560px, 100%); max-height: 85vh; overflow-y: auto;
+      background: #111827; color: #f8fafc;
+      border: 2px solid #818cf8; border-radius: 16px; padding: 16px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.85);
+    }
+    body.light .notif-drawer { background: #ffffff; color: #0f172a; }
+    .notif-row {
+      padding: 9px 10px; border-bottom: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 3px;
+    }
+    .notif-row:last-child { border-bottom: none; }
+    .notif-row a { color: var(--text); text-decoration: none; font-size: 0.84rem; font-weight: 700; line-height: 1.3; }
+    .notif-row a:hover { color: #818cf8; }
+    .wl-del-btn {
+      background: rgba(239,68,68,0.18); color: #ef4444; border: 1px solid rgba(239,68,68,0.4);
+      border-radius: 99px; padding: 1px 6px; font-size: 0.78rem; font-weight: 800; cursor: pointer;
+    }
+    .wl-del-btn:hover { background: #ef4444; color: #fff; }
+    /* Running Ticker Banner (PropNewsTime card-strip style) */
+    .ticker-wrap {
+      width: 100%; overflow: hidden;
+      background-color: #ffffff;
+      border-top: 1px solid #e5e7eb;
+      border-bottom: 1px solid #e5e7eb;
+      padding: 0; white-space: nowrap; position: relative; z-index: 30;
+    }
+    .ticker-track {
+      display: inline-flex; align-items: stretch;
+      will-change: transform;
+    }
+    .ticker-wrap:hover .ticker-track { animation-play-state: paused; }
+    @keyframes tickerMove {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .ticker-item {
+      display: inline-flex; flex-direction: column; justify-content: center;
+      min-width: 158px; padding: 9px 14px;
+      border-right: 1px solid #e5e7eb;
+      background: transparent;
+      color: #111827; font-family: inherit;
+      cursor: pointer; flex: 0 0 auto; gap: 2px;
+      transition: background 0.15s ease;
+    }
+    .ticker-item:hover { background: rgba(15, 23, 42, 0.04); }
+    .t-rm-btn {
+      margin-left: auto;
+      background: rgba(239, 68, 68, 0.14);
+      color: #dc2626;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 999px;
+      width: 17px; height: 17px; padding: 0;
+      font-size: 0.72rem; font-weight: 900; line-height: 1;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; flex: 0 0 17px;
+    }
+    .t-rm-btn:hover { background: #dc2626; color: #ffffff; }
+    .ticker-wrap.ticker-dark .t-rm-btn,
+    .ticker-wrap.ticker-navy .t-rm-btn,
+    .ticker-wrap.ticker-emerald .t-rm-btn,
+    .ticker-wrap.ticker-black .t-rm-btn,
+    .ticker-wrap.ticker-amber .t-rm-btn {
+      background: rgba(248, 113, 113, 0.22);
+      color: #fca5a5;
+      border-color: rgba(248, 113, 113, 0.45);
+    }
+    .ticker-wrap.ticker-dark .t-rm-btn:hover,
+    .ticker-wrap.ticker-navy .t-rm-btn:hover,
+    .ticker-wrap.ticker-emerald .t-rm-btn:hover,
+    .ticker-wrap.ticker-black .t-rm-btn:hover,
+    .ticker-wrap.ticker-amber .t-rm-btn:hover {
+      background: #ef4444; color: #ffffff;
+    }
+    .t-card-top {
+      display: flex; align-items: center; gap: 6px;
+      font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em;
+      color: #374151; text-transform: uppercase;
+    }
+    .t-logo-dot {
+      width: 18px; height: 18px; border-radius: 999px;
+      background: #0f172a; color: #ffffff;
+      font-size: 0.62rem; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center;
+      flex: 0 0 18px;
+    }
+    .t-logo-dot.t-pinned { background: #1d4ed8; }
+    .t-sym-dot {
+      width: 4px; height: 4px; border-radius: 999px;
+      background: #9ca3af; display: inline-block; margin-left: 1px;
+    }
+    .t-sym-dot.live { background: #10b981; }
+    .t-card-price-row {
+      display: flex; align-items: baseline; gap: 4px;
+      font-size: 1.02rem; font-weight: 800; color: #111827;
+      line-height: 1.15; margin-top: 1px;
+    }
+    .t-exch-tag {
+      font-size: 0.64rem; font-weight: 700; color: #6b7280;
+      text-transform: uppercase; vertical-align: super;
+    }
+    .t-card-delta {
+      font-size: 0.76rem; font-weight: 600; line-height: 1.2;
+    }
+    .t-up { color: #059669; }
+    .t-down { color: #dc2626; }
+    .t-flat { color: #6b7280; }
+    /* Dark theme ticker overrides when preset colors are selected */
+    .ticker-wrap.ticker-dark { background-color: #0f172a; border-color: #334155; }
+    .ticker-wrap.ticker-navy { background-color: #1e1b4b; border-color: #818cf8; }
+    .ticker-wrap.ticker-emerald { background-color: #064e3b; border-color: #10b981; }
+    .ticker-wrap.ticker-black { background-color: #000000; border-color: #52525b; }
+    .ticker-wrap.ticker-amber { background-color: #78350f; border-color: #fbbf24; }
+    .ticker-wrap.ticker-dark .ticker-item,
+    .ticker-wrap.ticker-navy .ticker-item,
+    .ticker-wrap.ticker-emerald .ticker-item,
+    .ticker-wrap.ticker-black .ticker-item,
+    .ticker-wrap.ticker-amber .ticker-item {
+      border-right-color: rgba(255,255,255,0.16); color: #f8fafc;
+    }
+    .ticker-wrap.ticker-dark .t-card-top,
+    .ticker-wrap.ticker-navy .t-card-top,
+    .ticker-wrap.ticker-emerald .t-card-top,
+    .ticker-wrap.ticker-black .t-card-top,
+    .ticker-wrap.ticker-amber .t-card-top { color: #e2e8f0; }
+    .ticker-wrap.ticker-dark .t-card-price-row,
+    .ticker-wrap.ticker-navy .t-card-price-row,
+    .ticker-wrap.ticker-emerald .t-card-price-row,
+    .ticker-wrap.ticker-black .t-card-price-row,
+    .ticker-wrap.ticker-amber .t-card-price-row { color: #ffffff; }
+    .ticker-wrap.ticker-dark .t-exch-tag,
+    .ticker-wrap.ticker-navy .t-exch-tag,
+    .ticker-wrap.ticker-emerald .t-exch-tag,
+    .ticker-wrap.ticker-black .t-exch-tag,
+    .ticker-wrap.ticker-amber .t-exch-tag { color: #cbd5e1; }
+    .ticker-wrap.ticker-dark .t-up,
+    .ticker-wrap.ticker-navy .t-up,
+    .ticker-wrap.ticker-emerald .t-up,
+    .ticker-wrap.ticker-black .t-up,
+    .ticker-wrap.ticker-amber .t-up { color: #34d399; }
+    .ticker-wrap.ticker-dark .t-down,
+    .ticker-wrap.ticker-navy .t-down,
+    .ticker-wrap.ticker-emerald .t-down,
+    .ticker-wrap.ticker-black .t-down,
+    .ticker-wrap.ticker-amber .t-down { color: #f87171; }
+    /* Dynamic Calendar Icon showing TODAY's date INSIDE the calendar logo */
+    .cal-icon-box {
+      display: inline-flex; flex-direction: column; align-items: center; justify-content: center;
+      width: 26px; height: 26px; border-radius: 6px; overflow: hidden;
+      background: #ffffff; border: 1.5px solid #cbd5e1; vertical-align: middle; margin-right: 4px;
+      line-height: 1;
+    }
+    .cal-icon-top {
+      width: 100%; background: #ef4444; color: #fff; font-size: 0.42rem; font-weight: 800;
+      text-align: center; padding: 1px 0; text-transform: uppercase; letter-spacing: 0.3px;
+    }
+    .cal-icon-num {
+      color: #0f172a; font-size: 0.72rem; font-weight: 900; padding-top: 1px;
+    }
+    /* Ticker Color Presets */
+    .ticker-dark { background-color: #0f172a; border-bottom-color: #334155; }
+    .ticker-navy { background-color: #1e1b4b; border-bottom-color: #818cf8; }
+    .ticker-emerald { background-color: #064e3b; border-bottom-color: #10b981; }
+    .ticker-black { background-color: #000000; border-bottom-color: #52525b; }
+    .ticker-amber { background-color: #78350f; border-bottom-color: #fbbf24; }
+    /* AI Stock Button & Modal *//* AI Stock Button & Modal */
+    .ai-btn {
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+      color: #fff; border: none; border-radius: 99px;
+      padding: 2px 8px; font-size: 0.69rem; font-weight: 800; cursor: pointer;
+    }
+    .ai-btn:hover { opacity: 0.92; }
+    .pin-btn {
+      background: rgba(16,185,129,0.16); color: #10b981; border: 1px solid rgba(16,185,129,0.45);
+      border-radius: 99px; padding: 2px 7px; font-size: 0.69rem; font-weight: 800; cursor: pointer;
+    }
+    .pin-btn.pinned { background: #10b981; color: #052e16; }
+    .ai-modal-bg {
+      position: fixed; inset: 0; background: rgba(2,6,23,0.78); z-index: 120;
+      display: none; align-items: center; justify-content: center; padding: 14px;
+    }
+    .ai-modal-bg.open { display: flex; }
+    .ai-modal {
+      background: var(--surface); border: 1px solid var(--primary); border-radius: 16px;
+      width: min(680px, 100%); max-height: 86vh; overflow-y: auto; padding: 16px;
+      box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+    }
+    .ai-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin: 10px 0; }
+    .ai-stat { background: var(--surface-2); border: 1px solid var(--border); border-radius: 10px; padding: 9px; }
+    .ai-stat-label { font-size: 0.69rem; color: var(--muted); font-weight: 600; }
+    .ai-stat-val { font-size: 0.96rem; font-weight: 800; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div>
+        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v75-fund-proxy-fix</span></h1>
+        <p>Latest-First Announcements, Broker Targets & Verified Original Source Links</p>
+      </div>
+      <div class="row">
+        <button class="ghost sm notif-bell-btn" id="notifBellBtn" onclick="event.stopPropagation(); toggleNotifDrawer();" title="View Live Incoming News">
+          🔔 <span id="notifInboxCount" class="notif-badge-dot">0</span>
+        </button>
+        <button class="ghost sm" onclick="fetchAllLiveFeeds(true)">🔄 Sync Now</button>
+        <button class="ghost sm" onclick="enableBrowserNotifications()" id="notifBtn">Alerts</button>
+        <button class="ghost sm" onclick="toggleTheme()" id="themeBtn">☀️</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="ticker-wrap" id="tickerWrap" title="Hover to pause • Pin unlimited stocks from Watchlist to show here">
+    <div class="ticker-track" id="tickerTrack">
+      <span class="ticker-item">📡 NSE/BSE Ticker Ready</span>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="net-banner net-online" id="netBanner">
+      <span id="netStatusText">🟢 Checking internet connection...</span>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="feedDiagText" style="font-size:0.73rem;opacity:0.9;">Feed Status: Ready</span>
+        <span id="lastSyncText" style="font-weight:700;">Last Sync: Never</span>
+      </div>
+    </div>
+    <div class="card" id="gasProxyCard" style="margin:10px 0;padding:12px;border:1px solid #38bdf8;background:rgba(15,23,42,0.92);border-radius:12px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+        <strong style="font-size:0.86rem;color:#7dd3fc;">🚀 Google Apps Script Proxy (40/40 Feeds Fix)</strong>
+        <span id="gasProxyStatus" style="font-size:0.74rem;color:#fde68a;font-weight:700;">Not set (using free bridges)</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+        <input type="url" id="gasProxyInput" placeholder="https://script.google.com/macros/s/YOUR_ID/exec"
+          style="flex:1;min-width:210px;background:#0f172a;color:#f8fafc;border:1px solid #334155;border-radius:8px;padding:8px 10px;font-size:0.8rem;" />
+        <button class="sm" onclick="saveGasProxyUrl()">Save Proxy</button>
+        <button class="sec sm" onclick="clearGasProxyUrl()">Clear</button>
+      </div>
+      <div id="gasProxyDiag" style="font-size:0.72rem;color:#94a3b8;margin-top:6px;">
+        ZIP ke andar <code>Code.gs</code> ko script.google.com par Web App (Anyone) deploy karke URL yahan paste karein.
+      </div>
+      <div id="contentUriWarn" style="display:none;margin-top:6px;padding:6px 8px;background:#451a03;border:1px solid #b45309;border-radius:8px;font-size:0.73rem;color:#fde68a;">
+        ⚠️ Aap file ko <strong>content://</strong> viewer me chala rahe hain. Best live sync ke liye ZIP extract karke <strong>Chrome / local server / HTTPS</strong> par open karein.
+      </div>
+    </div>
+
+    <div class="card" id="alertConfigCard">
+      <div class="row" style="margin-bottom:8px;">
+        <strong>🔊 Alerts, Sound/Vibrate & WhatsApp Forward</strong>
+        <span id="alertPermStatus" class="badge b-primary">Checking Alert Permission...</span>
+      </div>
+      <div class="row" style="gap:10px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label style="font-size:0.78rem;font-weight:700;">Sound:</label>
+          <select id="alertSoundSel" onchange="setAlertSound(this.value)" style="width:auto;">
+            <option value="chime">Chime (Default)</option>
+            <option value="bell">Market Bell</option>
+            <option value="pulse">Radar Pulse</option>
+            <option value="off">Sound Disabled</option>
+          </select>
+          <button class="sec sm" onclick="playAlertFeedback(true)">▶ Test</button>
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:700;cursor:pointer;">
+          <input type="checkbox" id="vibrateChk" onchange="setVibrateEnabled(this.checked)" />
+          Vibrate Mode
+        </label>
+        <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:240px;">
+          <input type="text" id="waNumberInput" placeholder="WhatsApp number (e.g. 9198XXXXXXXX)" style="flex:1;" onchange="saveWhatsAppNumber(this.value)" />
+          <button class="sec sm" onclick="saveWhatsAppNumber(document.getElementById('waNumberInput').value)">Save WA</button>
+        </div>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:700;cursor:pointer;">
+          <input type="checkbox" id="foreignOnlyChk" onchange="setStrictForeignBrokerOnly(this.checked)" />
+          NSE/BSE + FII/DII/Broker Only
+        </label>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label style="font-size:0.78rem;font-weight:700;">Ticker Speed:</label>
+          <select id="tickerSpeedSel" onchange="setTickerSpeed(this.value)" style="width:auto;">
+            <option value="4">Turbo (4s)</option>
+            <option value="6">Super Fast (6s)</option>
+            <option value="8">Ultra Fast (8s)</option>
+            <option value="12" selected>Fast (12s)</option>
+            <option value="20">Medium (20s)</option>
+            <option value="36">Slow (36s)</option>
+          </select>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <label style="font-size:0.78rem;font-weight:700;">Banner Color:</label>
+          <select id="tickerColorSel" onchange="setTickerColor(this.value)" style="width:auto;">
+            <option value="dark">Slate Dark</option>
+            <option value="navy">Indigo Navy</option>
+            <option value="emerald">Emerald Green</option>
+            <option value="black">Pure Black</option>
+            <option value="amber">Amber Gold</option>
+          </select>
+        </div>
+        
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="grid-3">
+        <div class="stat-box">
+          <div class="stat-label">Saved History (All Dates)</div>
+          <div class="stat-val" id="statTotal">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Order / Split / Div / Demerger</div>
+          <div class="stat-val" style="color:var(--success);" id="statCorp">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Broker Buy / Sell / Target</div>
+          <div class="stat-val" style="color:#f59e0b;" id="statBroker">0</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">Watchlist Stocks</div>
+          <div class="stat-val" style="color:#818cf8;" id="statWatch">0</div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:10px;">
+        <input type="text" id="searchInput" placeholder="Search stock, source, order, split, dividend, buy, target..." style="flex:1;min-width:180px;" oninput="renderActiveTab()" />
+        <select id="catFilter" onchange="renderActiveTab()">
+          <option value="ALL">All Categories</option>
+          <option value="Order Win">Order Win</option>
+          <option value="ESOP / Allotment">ESOP / Allotment</option>
+          <option value="Rights Issue">Rights Issue</option>
+          <option value="Buyback">Buyback</option>
+          <option value="Dividend">Dividend</option>
+          <option value="Stock Split / Bonus">Stock Split / Bonus</option>
+          <option value="Reverse Split / Consolidation">Reverse Split / Consolidation</option>
+          <option value="Capital Reduction">Capital Reduction</option>
+          <option value="Demerger / M&A">Demerger / M&A</option>
+          <option value="Delisting / Open Offer">Delisting / Open Offer</option>
+          <option value="Warrants / Preferential">Warrants / Preferential</option>
+          <option value="Broker Target / Call">Broker Target / Call</option>
+          <option value="Legal / Case / GST">Legal / Case / GST</option>
+          <option value="Rumors / Buzz">Rumors / Buzz</option>
+          <option value="Bulk / Block Deals">Bulk / Block Deals</option>
+          <option value="Results / Filing">Results / Filing</option>
+          <option value="Market News">Market News</option>
+        </select>
+        <select id="pollIntervalSel" onchange="setPollInterval(this.value)">
+          <option value="10000">Auto-Sync: 10s (Fast)</option>
+          <option value="30000">Auto-Sync: 30s</option>
+          <option value="60000" selected>Auto-Sync: 1 min</option>
+          <option value="180000">Auto-Sync: 3 min</option>
+          <option value="300000">Auto-Sync: 5 min</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button id="tab-live" class="active" onclick="switchTab('live')">⚡ Live Feed</button>
+      <button id="tab-orders" onclick="switchTab('orders')">📦 Order Win</button>
+      <button id="tab-buyback" onclick="switchTab('buyback')">💰 Buyback</button>
+      <button id="tab-esop" onclick="switchTab('esop')">🎟 ESOP / Allotment</button>
+      <button id="tab-dividend" onclick="switchTab('dividend')">💵 Dividend</button>
+      <button id="tab-split" onclick="switchTab('split')">✂️ Split / Bonus</button>
+      <button id="tab-demerger" onclick="switchTab('demerger')">🔀 Demerger / M&A</button>
+      <button id="tab-rights" onclick="switchTab('rights')">📜 Rights Issue</button>
+      <button id="tab-broker" onclick="switchTab('broker')">🎯 Broker & Social/TG</button>
+      <button id="tab-legal" onclick="switchTab('legal')">⚖️ Case / GST / Penalty</button>
+      <button id="tab-tv" onclick="switchTab('tv')">📺 CNBC / NDTV</button>
+      <button id="tab-rumors" onclick="switchTab('rumors')">🕵️ Rumors / Buzz</button>
+      <button id="tab-deals" onclick="switchTab('deals')">🏦 Bulk / Block Deals</button>
+      <button id="tab-watchlist" onclick="switchTab('watchlist')">⭐ Watchlist</button>
+      <button id="tab-watchnews" onclick="switchTab('watchnews')">📌 Watchlist News</button>
+      <button id="tab-history" onclick="switchTab('history')"><span class="cal-icon-box"><span class="cal-icon-top" id="calIconMonth">DEC</span><span class="cal-icon-num" id="calIconDay">19</span></span> Date-Wise</button>
+    </div>
+
+    <div id="panel-live"></div>
+    <div id="panel-orders" style="display:none;"></div>
+    <div id="panel-buyback" style="display:none;"></div>
+    <div id="panel-esop" style="display:none;"></div>
+    <div id="panel-dividend" style="display:none;"></div>
+    <div id="panel-split" style="display:none;"></div>
+    <div id="panel-demerger" style="display:none;"></div>
+    <div id="panel-rights" style="display:none;"></div>
+    <div id="panel-broker" style="display:none;"></div>
+    <div id="panel-legal" style="display:none;"></div>
+    <div id="panel-tv" style="display:none;"></div>
+    <div id="panel-rumors" style="display:none;"></div>
+    <div id="panel-deals" style="display:none;"></div>
+    <div id="panel-watchlist" style="display:none;"></div>
+    <div id="panel-watchnews" style="display:none;"></div>
+    <div id="panel-history" style="display:none;"></div>
+  </div>
+
+  <div class="notif-modal-bg" id="notifModalBg" onclick="if(event.target===this) toggleNotifDrawer(false);">
+    <div class="notif-drawer" id="notifDrawer" onclick="event.stopPropagation()">
+      <div class="row" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+        <strong style="font-size:1rem;">🔔 Live News Notifications</strong>
+        <div style="display:flex;gap:6px;">
+          <button class="sec sm" onclick="clearNotifInbox()">Close All / Clear</button>
+          <button class="sec sm" onclick="toggleNotifDrawer(false)">✕ Close</button>
+        </div>
+      </div>
+      <div id="notifDrawerList" style="min-height:120px;"></div>
+    </div>
+  </div>
+  <div class="ai-modal-bg" id="aiModalBg" onclick="if(event.target===this) closeAiModal();">
+    <div class="ai-modal">
+      <div class="row" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+        <h3 id="aiModalTitle" style="margin:0;">✨ AI Stock Deep-Dive</h3>
+        <button class="sec sm" onclick="closeAiModal()">✕ Close</button>
+      </div>
+      <div id="aiModalBody">Loading live analysis...</div>
+    </div>
+  </div>
+  <div class="toast-wrap" id="toastWrap"></div>
+
+  <script>
+    const STORE_KEY = 'nse_bse_live_radar_v37';
+    const META_KEY = 'nse_bse_radar_meta_v40';
+
+    function saveMetaOnly() {
+      try {
+        const meta = {
+          watchlist: Array.isArray(state.watchlist) ? state.watchlist : [],
+          deletedWatchlist: Array.isArray(state.deletedWatchlist) ? state.deletedWatchlist : [],
+          watchlistInit: true,
+          tickerStocks: Array.isArray(state.tickerStocks) ? state.tickerStocks : [],
+          hiddenTickerStocks: Array.isArray(state.hiddenTickerStocks) ? state.hiddenTickerStocks : [],
+          cloudUpdatedAt: state.cloudUpdatedAt || Date.now(),
+          livePrices: state.livePrices || {},
+          tickerSpeed: state.tickerSpeed || 12,
+          tickerColor: state.tickerColor || 'dark',
+          pollMs: state.pollMs || 60000,
+          lastSync: state.lastSync || '',
+          light: !!state.light,
+          savedAt: Date.now()
+        };
+        localStorage.setItem(META_KEY, JSON.stringify(meta));
+        if (typeof pushCloudState === 'function' && !window._suppressCloudPush) pushCloudState(false);
+      } catch (e) {}
+    }
+
+    let state = JSON.parse(
+      localStorage.getItem(STORE_KEY) ||
+      localStorage.getItem('nse_bse_live_radar_v36') ||
+      localStorage.getItem('nse_bse_live_radar_v35') ||
+      localStorage.getItem('nse_bse_live_radar_v34') ||
+      localStorage.getItem('nse_bse_live_radar_v33') ||
+      localStorage.getItem('nse_bse_live_radar_v32') ||
+      localStorage.getItem('nse_bse_live_radar_v31') ||
+      localStorage.getItem('nse_bse_live_radar_v30') ||
+      localStorage.getItem('nse_bse_live_radar_v29') ||
+      localStorage.getItem('nse_bse_live_radar_v28') ||
+      localStorage.getItem('nse_bse_live_radar_v27') ||
+      localStorage.getItem('nse_bse_live_radar_v26') ||
+      localStorage.getItem('nse_bse_live_radar_v25') ||
+      localStorage.getItem('nse_bse_live_radar_v24') ||
+      localStorage.getItem('nse_bse_live_radar_v23') ||
+      localStorage.getItem('nse_bse_live_radar_v22') ||
+      localStorage.getItem('nse_bse_live_radar_v21') ||
+      localStorage.getItem('nse_bse_live_radar_v20') ||
+      localStorage.getItem('nse_bse_live_radar_v19') ||
+      localStorage.getItem('nse_bse_live_radar_v18') ||
+      localStorage.getItem('nse_bse_live_radar_v17') ||
+      localStorage.getItem('nse_bse_live_radar_v16') ||
+      localStorage.getItem('nse_bse_live_radar_v15') ||
+      localStorage.getItem('nse_bse_live_radar_v14') ||
+      localStorage.getItem('nse_bse_live_radar_v13') ||
+      localStorage.getItem('nse_bse_live_radar_v12') ||
+      localStorage.getItem('nse_bse_live_radar_v11') ||
+      localStorage.getItem('nse_bse_live_radar_v10') ||
+      localStorage.getItem('nse_bse_live_radar_v9') ||
+      localStorage.getItem('nse_bse_live_radar_v8') ||
+      localStorage.getItem('nse_bse_live_radar_v7') ||
+      localStorage.getItem('nse_bse_live_radar_v6') ||
+      localStorage.getItem('nse_bse_live_radar_v5') ||
+      localStorage.getItem('nse_bse_live_radar_v4') ||
+      localStorage.getItem('nse_bse_live_radar_v3') ||
+      localStorage.getItem('nse_bse_live_radar_v2') ||
+      '{}'
+    );
+    if (!state.news) state.news = [];
+    if (!Array.isArray(state.deletedWatchlist)) state.deletedWatchlist = [];
+    if (!state.watchlist) {
+      state.watchlist = ['MEESHO', 'RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'APOLLO MICRO SYSTEMS', 'IFCI'];
+      state.watchlistInit = true;
+    } else if (!state.watchlistInit) {
+      state.watchlistInit = true;
+    }
+    if (Array.isArray(state.deletedWatchlist) && state.deletedWatchlist.length) {
+      const _delSet = new Set(state.deletedWatchlist.map(x => String(x || '').trim().toUpperCase()));
+      state.watchlist = state.watchlist.filter(x => !_delSet.has(String(x || '').trim().toUpperCase()));
+    }
+    if (!state.lastSync) state.lastSync = '';
+    if (!state.pollMs) state.pollMs = 60000;
+    if (!state.light) state.light = false;
+    if (!state.seenIds) state.seenIds = {};
+    if (!state.alertSound) state.alertSound = 'chime';
+    if (typeof state.vibrate !== 'boolean') state.vibrate = true;
+    if (!state.whatsappNumber) state.whatsappNumber = '';
+    if (typeof state.strictForeignBrokerOnly !== 'boolean') state.strictForeignBrokerOnly = false;
+    if (!Array.isArray(state.notifInbox)) state.notifInbox = [];
+    if (typeof state.unreadNotifs !== 'number') state.unreadNotifs = 0;
+    if (!Array.isArray(state.tickerStocks)) state.tickerStocks = state.watchlist.slice();
+    if (!state.livePrices) state.livePrices = {};
+    if (!Array.isArray(state.hiddenTickerStocks)) state.hiddenTickerStocks = [];
+    try {
+      const _metaRaw = localStorage.getItem(META_KEY);
+      if (_metaRaw) {
+        const _meta = JSON.parse(_metaRaw);
+        if (Array.isArray(_meta.deletedWatchlist)) state.deletedWatchlist = _meta.deletedWatchlist;
+        if (Array.isArray(_meta.watchlist)) {
+          const _mDel = new Set((state.deletedWatchlist || []).map(x => String(x || '').trim().toUpperCase()));
+          state.watchlist = _meta.watchlist.filter(x => !_mDel.has(String(x || '').trim().toUpperCase()));
+        }
+        if (_meta.cloudUpdatedAt) state.cloudUpdatedAt = Math.max(Number(state.cloudUpdatedAt || 0), Number(_meta.cloudUpdatedAt || 0));
+        if (Array.isArray(_meta.tickerStocks)) state.tickerStocks = _meta.tickerStocks;
+        if (Array.isArray(_meta.hiddenTickerStocks)) state.hiddenTickerStocks = _meta.hiddenTickerStocks;
+        if (_meta.livePrices && typeof _meta.livePrices === 'object') {
+          state.livePrices = Object.assign({}, state.livePrices, _meta.livePrices);
+        }
+        if (_meta.tickerSpeed) state.tickerSpeed = _meta.tickerSpeed;
+        if (_meta.tickerColor) state.tickerColor = _meta.tickerColor;
+        if (_meta.pollMs) state.pollMs = _meta.pollMs;
+        if (_meta.lastSync && (!state.lastSync || _meta.lastSync > state.lastSync)) state.lastSync = _meta.lastSync;
+      }
+    } catch (e) {}
+    const SEEDED_CLOSE_18_DEC = {
+      'MEESHO': { price: 270.00, prevClose: 263.75, changePct: 2.37, isMarketClosed: true, high52: 278.45, low52: 125.56, asOf: '18 Dec 2026 (NSE Close)' },
+      'RELIANCE': { price: 1246.00, prevClose: 1244.00, changePct: 0.16, isMarketClosed: true, high52: 1611.80, low52: 1152.20, asOf: '18 Dec 2026 (NSE Close)' },
+      'TCS': { price: 2540.00, prevClose: 2495.00, changePct: 1.80, isMarketClosed: true, high52: 3350.00, low52: 1976.80, asOf: '18 Dec 2026 (NSE/BSE Close)' },
+      'INFY': { price: 1098.90, prevClose: 1095.20, changePct: 0.34, isMarketClosed: true, asOf: '18 Dec 2026 (NSE Close)' },
+      'HDFCBANK': { price: 876.45, prevClose: 874.60, changePct: 0.21, isMarketClosed: true, asOf: '18 Dec 2026 (NSE/BSE Close)' },
+      'IFCI': { price: 53.08, prevClose: 51.05, changePct: 3.98, isMarketClosed: true, high52: 107.50, low52: 46.23, asOf: '18 Dec 2026 (NSE Close)' },
+      'APOLLO MICRO SYSTEMS': { price: 419.70, prevClose: 418.35, changePct: 0.32, isMarketClosed: true, high52: 478.00, low52: 179.50, asOf: '18 Dec 2026 (NSE/BSE Close)' },
+      'APOLLO': { price: 419.70, prevClose: 418.35, changePct: 0.32, isMarketClosed: true, high52: 478.00, low52: 179.50, asOf: '18 Dec 2026 (NSE/BSE Close)' }
+    };
+    Object.keys(SEEDED_CLOSE_18_DEC).forEach(k => {
+      if (!state.livePrices[k] || typeof state.livePrices[k].price !== 'number') {
+        state.livePrices[k] = { ...SEEDED_CLOSE_18_DEC[k], failed: false, updatedAt: 0 };
+      }
+    });
+    if (!state.tickerSpeed) state.tickerSpeed = 12;
+    if (!state.tickerColor) state.tickerColor = 'dark';
+
+    const STOCK_DIRECTORY = [
+      { sym: 'RELIANCE', name: 'Reliance Industries Ltd' },
+      { sym: 'TCS', name: 'Tata Consultancy Services Ltd' },
+      { sym: 'HDFCBANK', name: 'HDFC Bank Ltd' },
+      { sym: 'INFY', name: 'Infosys Ltd' },
+      { sym: 'ICICIBANK', name: 'ICICI Bank Ltd' },
+      { sym: 'SBIN', name: 'State Bank of India' },
+      { sym: 'BHARTIARTL', name: 'Bharti Airtel Ltd' },
+      { sym: 'ITC', name: 'ITC Ltd' },
+      { sym: 'LT', name: 'Larsen & Toubro Ltd' },
+      { sym: 'KOTAKBANK', name: 'Kotak Mahindra Bank Ltd' },
+      { sym: 'AXISBANK', name: 'Axis Bank Ltd' },
+      { sym: 'HINDUNILVR', name: 'Hindustan Unilever Ltd' },
+      { sym: 'BAJFINANCE', name: 'Bajaj Finance Ltd' },
+      { sym: 'BAJAJFINSV', name: 'Bajaj Finserv Ltd' },
+      { sym: 'TATAMOTORS', name: 'Tata Motors Ltd' },
+      { sym: 'TATASTEEL', name: 'Tata Steel Ltd' },
+      { sym: 'TATAPOWER', name: 'Tata Power Company Ltd' },
+      { sym: 'TATAELXSI', name: 'Tata Elxsi Ltd' },
+      { sym: 'TITAN', name: 'Titan Company Ltd' },
+      { sym: 'SUNPHARMA', name: 'Sun Pharmaceutical Industries' },
+      { sym: 'MARUTI', name: 'Maruti Suzuki India Ltd' },
+      { sym: 'M&M', name: 'Mahindra & Mahindra Ltd' },
+      { sym: 'NTPC', name: 'NTPC Ltd' },
+      { sym: 'POWERGRID', name: 'Power Grid Corporation of India' },
+      { sym: 'ONGC', name: 'Oil & Natural Gas Corporation' },
+      { sym: 'COALINDIA', name: 'Coal India Ltd' },
+      { sym: 'WIPRO', name: 'Wipro Ltd' },
+      { sym: 'HCLTECH', name: 'HCL Technologies Ltd' },
+      { sym: 'TECHM', name: 'Tech Mahindra Ltd' },
+      { sym: 'ADANIENT', name: 'Adani Enterprises Ltd' },
+      { sym: 'ADANIPORTS', name: 'Adani Ports & SEZ Ltd' },
+      { sym: 'ADANIPOWER', name: 'Adani Power Ltd' },
+      { sym: 'ADANIGREEN', name: 'Adani Green Energy Ltd' },
+      { sym: 'BEL', name: 'Bharat Electronics Ltd' },
+      { sym: 'HAL', name: 'Hindustan Aeronautics Ltd' },
+      { sym: 'BHEL', name: 'Bharat Heavy Electricals Ltd' },
+      { sym: 'MAZDOCK', name: 'Mazagon Dock Shipbuilders Ltd' },
+      { sym: 'COCHINSHIP', name: 'Cochin Shipyard Ltd' },
+      { sym: 'GRSE', name: 'Garden Reach Shipbuilders' },
+      { sym: 'BDL', name: 'Bharat Dynamics Ltd' },
+      { sym: 'APOLLO MICRO SYSTEMS', name: 'Apollo Micro Systems Ltd' },
+      { sym: 'DATAPATTNS', name: 'Data Patterns (India) Ltd' },
+      { sym: 'PARAS', name: 'Paras Defence & Space Tech' },
+      { sym: 'MTARTECH', name: 'MTAR Technologies Ltd' },
+      { sym: 'IRCTC', name: 'IRCTC Ltd' },
+      { sym: 'IRFC', name: 'Indian Railway Finance Corp' },
+      { sym: 'RVNL', name: 'Rail Vikas Nigam Ltd' },
+      { sym: 'IRCON', name: 'Ircon International Ltd' },
+      { sym: 'RAILTEL', name: 'RailTel Corporation of India' },
+      { sym: 'TITAGARH', name: 'Titagarh Rail Systems Ltd' },
+      { sym: 'JWL', name: 'Jupiter Wagons Ltd' },
+      { sym: 'IFCI', name: 'IFCI Ltd' },
+      { sym: 'IREDA', name: 'Indian Renewable Energy Dev' },
+      { sym: 'PFC', name: 'Power Finance Corporation' },
+      { sym: 'RECLTD', name: 'REC Ltd' },
+      { sym: 'SUZLON', name: 'Suzlon Energy Ltd' },
+      { sym: 'INOXWIND', name: 'Inox Wind Ltd' },
+      { sym: 'ZOMATO', name: 'Zomato Ltd (Eternal)' },
+      { sym: 'JIOFIN', name: 'Jio Financial Services Ltd' },
+      { sym: 'PAYTM', name: 'One 97 Communications (Paytm)' },
+      { sym: 'NYKAA', name: 'FSN E-Commerce Ventures' },
+      { sym: 'DMART', name: 'Avenue Supermarts Ltd' },
+      { sym: 'TRENT', name: 'Trent Ltd' },
+      { sym: 'ASIANPAINT', name: 'Asian Paints Ltd' },
+      { sym: 'ULTRACEMCO', name: 'UltraTech Cement Ltd' },
+      { sym: 'GRASIM', name: 'Grasim Industries Ltd' },
+      { sym: 'JSWSTEEL', name: 'JSW Steel Ltd' },
+      { sym: 'HINDALCO', name: 'Hindalco Industries Ltd' },
+      { sym: 'VEDL', name: 'Vedanta Ltd' },
+      { sym: 'NMDC', name: 'NMDC Ltd' },
+      { sym: 'GAIL', name: 'GAIL (India) Ltd' },
+      { sym: 'BPCL', name: 'Bharat Petroleum Corp Ltd' },
+      { sym: 'IOC', name: 'Indian Oil Corporation Ltd' },
+      { sym: 'HINDZINC', name: 'Hindustan Zinc Ltd' },
+      { sym: 'DRREDDY', name: "Dr. Reddy's Laboratories" },
+      { sym: 'CIPLA', name: 'Cipla Ltd' },
+      { sym: 'DIVISLAB', name: "Divi's Laboratories Ltd" },
+      { sym: 'LUPIN', name: 'Lupin Ltd' },
+      { sym: 'AUROPHARMA', name: 'Aurobindo Pharma Ltd' },
+      { sym: 'BIOCON', name: 'Biocon Ltd' },
+      { sym: 'INDUSINDBK', name: 'IndusInd Bank Ltd' },
+      { sym: 'BANKBARODA', name: 'Bank of Baroda' },
+      { sym: 'PNB', name: 'Punjab National Bank' },
+      { sym: 'CANBK', name: 'Canara Bank' },
+      { sym: 'UNIONBANK', name: 'Union Bank of India' },
+      { sym: 'IDFCFIRSTB', name: 'IDFC First Bank Ltd' },
+      { sym: 'FEDERALBNK', name: 'Federal Bank Ltd' },
+      { sym: 'YESBANK', name: 'Yes Bank Ltd' },
+      { sym: 'CDSL', name: 'Central Depository Services' },
+      { sym: 'BSE', name: 'BSE Ltd' },
+      { sym: 'MCX', name: 'Multi Commodity Exchange' },
+      { sym: 'ANGELONE', name: 'Angel One Ltd' },
+      { sym: 'KPITTECH', name: 'KPIT Technologies Ltd' },
+      { sym: 'PERSISTENT', name: 'Persistent Systems Ltd' },
+      { sym: 'COFORGE', name: 'Coforge Ltd' },
+      { sym: 'LTIM', name: 'LTIMindtree Ltd' },
+      { sym: 'DIXON', name: 'Dixon Technologies (India)' },
+      { sym: 'KAYNES', name: 'Kaynes Technology India' },
+      { sym: 'POLYCAB', name: 'Polycab India Ltd' },
+      { sym: 'KEI', name: 'KEI Industries Ltd' },
+      { sym: 'HAVELLS', name: 'Havells India Ltd' },
+      { sym: 'YATRA', name: 'Yatra Online Ltd' },
+      { sym: 'PACEDIGITEK', name: 'Pace Digitek Ltd' },
+      { sym: 'MEESHO', name: 'Meesho Ltd (Fashnear Technologies)' },
+      { sym: 'SWIGGY', name: 'Swiggy Ltd' },
+      { sym: 'HYUNDAI', name: 'Hyundai Motor India Ltd' },
+      { sym: 'NTPCGREEN', name: 'NTPC Green Energy Ltd' },
+      { sym: 'WAAREEENER', name: 'Waaree Energies Ltd' },
+      { sym: 'VMM', name: 'Vishal Mega Mart Ltd' },
+      { sym: 'MOBIKWIK', name: 'One MobiKwik Systems Ltd' },
+      { sym: 'OLAELEC', name: 'Ola Electric Mobility Ltd' },
+      { sym: 'FIRSTCRY', name: 'Brainbees Solutions (FirstCry)' },
+      { sym: 'BAJAJHFL', name: 'Bajaj Housing Finance Ltd' },
+      { sym: 'PREMIERENE', name: 'Premier Energies Ltd' },
+      { sym: 'ETERNAL', name: 'Eternal Ltd (formerly Zomato)' },
+      { sym: 'TATATECH', name: 'Tata Technologies Ltd' },
+      { sym: 'NHPC', name: 'NHPC Ltd' },
+      { sym: 'SJVN', name: 'SJVN Ltd' },
+      { sym: 'NBCC', name: 'NBCC (India) Ltd' },
+      { sym: 'HUDCO', name: 'HUDCO Ltd' },
+      { sym: 'IDEA', name: 'Vodafone Idea Ltd' },
+      { sym: 'HFCL', name: 'HFCL Ltd (Himachal Futuristic)' },
+      { sym: 'INCREDFIN', name: 'InCred Financial Services / Incred' },
+      { sym: 'JUBLFOOD', name: 'Jubilant FoodWorks Ltd' },
+      { sym: 'INDHOTEL', name: 'The Indian Hotels Company Ltd' },
+      { sym: 'BAJAJ-AUTO', name: 'Bajaj Auto Ltd' },
+      { sym: 'EICHERMOT', name: 'Eicher Motors Ltd' },
+      { sym: 'HEROMOTOCO', name: 'Hero MotoCorp Ltd' },
+      { sym: 'MOTHERSON', name: 'Samvardhana Motherson Intl' },
+      { sym: 'BOSCHLTD', name: 'Bosch Ltd' },
+      { sym: 'PIDILITIND', name: 'Pidilite Industries Ltd' },
+      { sym: 'SHREECEM', name: 'Shree Cement Ltd' },
+      { sym: 'AMBUJACEM', name: 'Ambuja Cements Ltd' },
+      { sym: 'ACC', name: 'ACC Ltd' },
+      { sym: 'DLF', name: 'DLF Ltd' },
+      { sym: 'GODREJPROP', name: 'Godrej Properties Ltd' },
+      { sym: 'OBEROIRLTY', name: 'Oberoi Realty Ltd' },
+      { sym: 'LODHA', name: 'Macrotech Developers (Lodha)' },
+      { sym: 'PRESTIGE', name: 'Prestige Estates Projects' },
+      { sym: 'INDIGO', name: 'InterGlobe Aviation Ltd' },
+      { sym: 'APOLLOHOSP', name: 'Apollo Hospitals Enterprise' },
+      { sym: 'MAXHEALTH', name: 'Max Healthcare Institute' },
+      { sym: 'FORTIS', name: 'Fortis Healthcare Ltd' },
+      { sym: 'ADANIENSOL', name: 'Adani Energy Solutions Ltd' },
+      { sym: 'ATGL', name: 'Adani Total Gas Ltd' },
+      { sym: 'AWL', name: 'Adani Wilmar Ltd' },
+      { sym: 'TATACOMM', name: 'Tata Communications Ltd' },
+      { sym: 'TATACHEM', name: 'Tata Chemicals Ltd' },
+      { sym: 'TATAINVEST', name: 'Tata Investment Corp Ltd' },
+      { sym: 'TRIDENT', name: 'Trident Ltd' },
+      { sym: 'RPOWER', name: 'Reliance Power Ltd' },
+      { sym: 'RELINFRA', name: 'Reliance Infrastructure Ltd' },
+      { sym: 'JPPOWER', name: 'Jaiprakash Power Ventures' },
+      { sym: 'IEX', name: 'Indian Energy Exchange Ltd' },
+      { sym: 'CGPOWER', name: 'CG Power and Industrial Sol' },
+      { sym: 'SIEMENS', name: 'Siemens Ltd' },
+      { sym: 'ABB', name: 'ABB India Ltd' },
+      { sym: 'CUMMINSIND', name: 'Cummins India Ltd' },
+      { sym: 'THERMAX', name: 'Thermax Ltd' },
+      { sym: 'VOLTAS', name: 'Voltas Ltd' },
+      { sym: 'BLUESTARCO', name: 'Blue Star Ltd' },
+      { sym: 'SYRMA', name: 'Syrma SGS Technology Ltd' },
+      { sym: 'AMBER', name: 'Amber Enterprises India' },
+      { sym: 'KPIGREEN', name: 'KPI Green Energy Ltd' },
+      { sym: 'JYOTICNC', name: 'Jyoti CNC Automation Ltd' },
+      { sym: 'KALYANKJIL', name: 'Kalyan Jewellers India Ltd' },
+      { sym: 'SENCO', name: 'Senco Gold Ltd' },
+      { sym: 'PNBHOUSING', name: 'PNB Housing Finance Ltd' },
+      { sym: 'LICI', name: 'Life Insurance Corp of India' },
+      { sym: 'SBILIFE', name: 'SBI Life Insurance Co Ltd' },
+      { sym: 'HDFCLIFE', name: 'HDFC Life Insurance Co Ltd' },
+      { sym: 'ICICIGI', name: 'ICICI Lombard General Ins' },
+      { sym: 'MUTHOOTFIN', name: 'Muthoot Finance Ltd' },
+      { sym: 'CHOLAFIN', name: 'Cholamandalam Inv & Fin' },
+      { sym: 'SHRIRAMFIN', name: 'Shriram Finance Ltd' },
+      { sym: 'MANAPPURAM', name: 'Manappuram Finance Ltd' },
+      { sym: 'LTF', name: 'L&T Finance Ltd' },
+      { sym: 'HUDCO', name: 'HUDCO Ltd' },
+      { sym: 'PNB', name: 'Punjab National Bank' },
+      { sym: 'BANKINDIA', name: 'Bank of India' },
+      { sym: 'INDIANB', name: 'Indian Bank' },
+      { sym: 'MAHABANK', name: 'Bank of Maharashtra' },
+      { sym: 'IOB', name: 'Indian Overseas Bank' },
+      { sym: 'UCOBANK', name: 'UCO Bank' },
+      { sym: 'CENTRALBK', name: 'Central Bank of India' },
+      { sym: 'PSB', name: 'Punjab & Sind Bank' },
+      { sym: 'J&KBANK', name: 'Jammu & Kashmir Bank Ltd' },
+      { sym: 'KARURVYSYA', name: 'Karur Vysya Bank Ltd' },
+      { sym: 'RBLBANK', name: 'RBL Bank Ltd' },
+      { sym: 'BANDHANBNK', name: 'Bandhan Bank Ltd' },
+      { sym: 'KFINTECH', name: 'KFin Technologies Ltd' },
+      { sym: 'CAMS', name: 'Computer Age Mgmt Services' },
+      { sym: 'NUVAMA', name: 'Nuvama Wealth Management' },
+      { sym: 'MOTILALOFS', name: 'Motilal Oswal Financial' },
+      { sym: 'HDFCAMC', name: 'HDFC Asset Management Co' },
+      { sym: 'NAM-INDIA', name: 'Nippon Life India Asset Mgmt' },
+      { sym: 'UTIAMC', name: 'UTI Asset Management Co' }
+    ];
+
+    const RSS_SOURCES = [
+      {
+        name: 'Breaking NSE/BSE Market News (Today)',
+        url: 'https://news.google.com/rss/search?q=(NSE+OR+BSE+OR+Sensex+OR+Nifty+OR+stocks)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Foreign Brokers (Jefferies / MS / GS / Citi)',
+        url: 'https://news.google.com/rss/search?q=(Jefferies+OR+%22Morgan+Stanley%22+OR+%22Goldman+Sachs%22+OR+Citigroup+OR+Citi)+(NSE+OR+BSE+OR+India+stock+OR+target)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Global FII Calls (UBS / Nomura / BofA / JPM)',
+        url: 'https://news.google.com/rss/search?q=(UBS+OR+Nomura+OR+%22Bank+of+America%22+OR+BofA+OR+JPMorgan+OR+HSBC+OR+Macquarie+OR+CLSA+OR+Bernstein)+(NSE+OR+BSE+OR+India+target)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'NSE/BSE Orders & Contracts',
+        url: 'https://news.google.com/rss/search?q=(NSE+OR+BSE)+(order+win+OR+contract+bagged+OR+LOA+OR+work+order)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'NSE/BSE ESOP / Rights / Buyback',
+        url: 'https://news.google.com/rss/search?q=(NSE+OR+BSE)+(ESOP+OR+rights+issue+OR+buyback+OR+tender+offer)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'NSE/BSE Split / Bonus / Demerger / Div',
+        url: 'https://news.google.com/rss/search?q=(NSE+OR+BSE)+(stock+split+OR+bonus+issue+OR+demerger+OR+dividend+OR+reverse+split)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'NSE/BSE Legal / Case / GST / Penalty',
+        url: 'https://news.google.com/rss/search?q=(NSE+OR+BSE)+(penalty+OR+fine+OR+GST+notice+OR+tax+demand+OR+raid+OR+SEBI+order+OR+court+relief)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'CNBC-TV18 NSE/BSE Calls',
+        url: 'https://news.google.com/rss/search?q=site:cnbctv18.com+(NSE+OR+BSE)+(target+OR+Jefferies+OR+%22Morgan+Stanley%22+OR+order+OR+buyback)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'NDTV Profit NSE/BSE Calls',
+        url: 'https://news.google.com/rss/search?q=site:ndtvprofit.com+(NSE+OR+BSE)+(target+OR+Jefferies+OR+%22Morgan+Stanley%22+OR+order+OR+ESOP)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'invest_in_right_share (Free RSS)',
+        url: 'https://news.google.com/rss/search?q=(%22rights+issue%22+OR+%22right+share%22+OR+%22RE+trading%22+OR+%22rights+entitlement%22)+(NSE+OR+BSE+OR+India)+when:7d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'buying_stocks_today Thread Channel',
+        url: 'https://news.google.com/rss/search?q=((%22buying+stocks+today%22+OR+%22stocks+to+buy+today%22+OR+%22buy+calls+today%22+OR+site:t.me+OR+site:threads.net)+(NSE+OR+BSE+OR+target))&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Market Rumors / Buzz / Stake Deals',
+        url: 'https://news.google.com/rss/search?q=(rumor+OR+rumours+OR+buzz+OR+report+says+OR+%22in+talks%22+OR+stake+sale+OR+block+deal+OR+buzzing+stocks)+(NSE+OR+BSE+OR+India)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Groww Digest & Stock News (RSS)',
+        url: 'https://news.google.com/rss/search?q=site:groww.in+(news+OR+stocks+OR+NSE+OR+BSE+OR+IPO+OR+target+OR+results)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Bulk / Block Deals & Big Investors',
+        url: 'https://news.google.com/rss/search?q=(%22bulk+deal%22+OR+%22block+deal%22+OR+%22bought+stake%22+OR+%22acquires+stake%22+OR+%22mutual+fund+buys%22+OR+%22FII+buys%22+OR+Jhunjhunwala+OR+Kedia+OR+Madhusudan+OR+Damani)+(NSE+OR+BSE)+when:7d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'ESOP 2024 / Allotments (Meesho & NSE/BSE)',
+        url: 'https://news.google.com/rss/search?q=(%22ESOP+2024%22+OR+ESOP+OR+allotment+OR+Meesho)+(NSE+OR+BSE+OR+Groww+OR+shares)+when:14d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Moneycontrol Markets Live',
+        url: 'https://news.google.com/rss/search?q=site:moneycontrol.com+(stocks+OR+NSE+OR+BSE+OR+target+OR+order)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Economic Times Markets Live',
+        url: 'https://news.google.com/rss/search?q=site:economictimes.indiatimes.com+(markets+OR+stocks+OR+NSE+OR+BSE+OR+target)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Mint Markets Live',
+        url: 'https://news.google.com/rss/search?q=site:livemint.com+(market+OR+stocks+OR+NSE+OR+BSE+OR+brokerage)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'India TV Business Live',
+        url: 'https://news.google.com/rss/search?q=site:indiatvnews.com+(business+OR+share+market+OR+stock+OR+NSE+OR+BSE)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'ET Markets RSS (Direct)',
+        url: 'https://economictimes.indiatimes.com/markets/rssfeeds/1977021501.cms'
+      },
+      {
+        name: 'Mint Markets RSS (Direct)',
+        url: 'https://www.livemint.com/rss/markets'
+      },
+      {
+        name: 'Financial Express Markets RSS',
+        url: 'https://www.financialexpress.com/market/feed/'
+      },
+      {
+        name: 'Business Standard Markets RSS',
+        url: 'https://www.business-standard.com/rss/markets-106.rss'
+      },
+      {
+        name: 'Reddit IndianStockMarket RSS',
+        url: 'https://www.reddit.com/r/IndianStockMarket/.rss'
+      },
+      {
+        name: 'Google News Top Stories IN',
+        url: 'https://news.google.com/rss/topics/CAAqJggKIiBDQkFTRWdvSUwyMHZNRGx6TVdZU0FtVnVHZ0pWVXlnQVAB?hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Groww Stock News (RSS)',
+        url: 'https://news.google.com/rss/search?q=site:groww.in+(stocks+OR+NSE+OR+BSE+OR+target+OR+results+OR+IPO)+when:3d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Groww Market Digest (Today)',
+        url: 'https://news.google.com/rss/search?q=site:groww.in+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Google Finance (India NSE/BSE)',
+        url: 'https://news.google.com/rss/search?q=site:google.com/finance+(NSE+OR+BOM+OR+HFCL+OR+INCREDFIN)&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'DII / Domestic Institutions (Motilal / HDFC / ICICI / SBI / Kotak)',
+        url: 'https://news.google.com/rss/search?q=(DII+OR+%22domestic+institutional%22+OR+%22Motilal+Oswal%22+OR+%22HDFC+Securities%22+OR+%22ICICI+Direct%22+OR+%22Kotak+Securities%22+OR+%22SBI+Securities%22+OR+%22Axis+Securities%22)+(NSE+OR+BSE+OR+target+OR+buy)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Mutual Fund / AMC Stock Buying & Stake Updates',
+        url: 'https://news.google.com/rss/search?q=(%22mutual+fund%22+OR+AMC+OR+SIP+OR+%22Nippon+India%22+OR+%22SBI+Mutual+Fund%22+OR+%22HDFC+AMC%22)+(stake+OR+shares+OR+NSE+OR+BSE)+when:7d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Business Standard Markets',
+        category: 'Market News',
+        url: 'https://news.google.com/rss/search?q=site:business-standard.com+(NSE+OR+BSE+OR+Sensex+OR+Nifty+OR+stocks)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Financial Express Markets',
+        category: 'Market News',
+        url: 'https://news.google.com/rss/search?q=site:financialexpress.com+(NSE+OR+BSE+OR+Sensex+OR+Nifty+OR+stocks)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'The Hindu BusinessLine',
+        category: 'Market News',
+        url: 'https://news.google.com/rss/search?q=site:thehindubusinessline.com+(NSE+OR+BSE+OR+Sensex+OR+Nifty+OR+stocks)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'BSE & NSE Filings / Earnings',
+        category: 'Corporate Action',
+        url: 'https://news.google.com/rss/search?q=(%22Q1%22+OR+%22Q2%22+OR+%22Q3%22+OR+%22Q4%22+OR+%22quarterly+results%22+OR+%22net+profit%22)+(NSE+OR+BSE)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'IPO / SME / GMP Live',
+        category: 'Market News',
+        url: 'https://news.google.com/rss/search?q=(IPO+OR+SME+IPO+OR+GMP+OR+listing+gain+OR+allotment)+(NSE+OR+BSE)+when:2d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Paywalled Headlines (ET Prime / Mint / BS / Bloomberg)',
+        category: 'Brokerage Target / Call',
+        url: 'https://news.google.com/rss/search?q=(site:economictimes.indiatimes.com/prime+OR+site:livemint.com+OR+site:business-standard.com+OR+site:bloomberg.com)+(NSE+OR+BSE+OR+Nifty+OR+Sensex+OR+India+stocks)+when:2d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Tweets / X — Indian Stocks & FII/DII',
+        category: 'Rumor / Buzz',
+        url: 'https://news.google.com/rss/search?q=(site:x.com+OR+site:twitter.com)+(NSE+OR+BSE+OR+Nifty+OR+Sensex+OR+FII+OR+DII+OR+target)&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'TV Channels (CNBC-TV18 / Zee Biz / ET Now / NDTV Profit)',
+        category: 'Market News',
+        url: 'https://news.google.com/rss/search?q=(site:cnbctv18.com+OR+site:zeebiz.com+OR+site:etnownews.com+OR+site:ndtvprofit.com)+(stocks+OR+NSE+OR+BSE+OR+target+OR+results)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'Newspapers (TOI / HT / Indian Express / Hindu Business)',
+        category: 'Market News',
+        url: 'https://news.google.com/rss/search?q=(site:timesofindia.indiatimes.com+OR+site:hindustantimes.com+OR+site:indianexpress.com+OR+site:thehindubusinessline.com)+(Sensex+OR+Nifty+OR+NSE+OR+BSE+OR+stocks)+when:1d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'SEBI / Corporate Filings / Board Meetings',
+        category: 'Corporate Action',
+        url: 'https://news.google.com/rss/search?q=(SEBI+OR+%22board+meeting%22+OR+%22exchange+filing%22+OR+%22promoter+buying%22)+(NSE+OR+BSE)+when:3d&hl=en-IN&gl=IN&ceid=IN:en'
+      }
+   ,
+      {
+        name: 'Indian Broker Calls & Targets (Motilal / Kotak / ICICI / HDFC)',
+        url: 'https://news.google.com/rss/search?q=(%22Motilal+Oswal%22+OR+%22Kotak+Institutional%22+OR+%22ICICI+Securities%22+OR+%22HDFC+Securities%22+OR+Nuvama+OR+IIFL)+(target+OR+buy+OR+sell+OR+upgrade+OR+downgrade)+when:3d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'NSE/BSE Bulk & Block Deals (Live)',
+        url: 'https://news.google.com/rss/search?q=(%22bulk+deal%22+OR+%22block+deal%22)+(NSE+OR+BSE+OR+India+stock+OR+shares)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      },
+      {
+        name: 'BSE / NSE Corporate Filings & Deals (Mint / ET / BS)',
+        url: 'https://news.google.com/rss/search?q=(site:livemint.com+OR+site:economictimes.indiatimes.com+OR+site:business-standard.com)+(%22bulk+deal%22+OR+%22block+deal%22+OR+%22target+price%22)+when:5d&hl=en-IN&gl=IN&ceid=IN:en'
+      }
+    ];
+
+    // Extract actual publisher/source name from Google News titles ("Headline - Publisher") or link domain
+    function extractSourceDetails(rawTitle, link, fallbackFeedName) {
+      let cleanTitle = (rawTitle || '').replace(/<[^>]*>/g, '').trim();
+      let publisher = '';
+
+      // Google News RSS format typically appends " - Publisher Name"
+      const dashIdx = cleanTitle.lastIndexOf(' - ');
+      if (dashIdx > 15 && dashIdx < cleanTitle.length - 2) {
+        const candidate = cleanTitle.slice(dashIdx + 3).trim();
+        if (candidate.length <= 45 && !candidate.includes('http')) {
+          publisher = candidate;
+          cleanTitle = cleanTitle.slice(0, dashIdx).trim();
+        }
+      }
+
+      // Derive fallback publisher from URL hostname if not found in title
+      if (!publisher && link) {
+        try {
+          const host = new URL(link).hostname.replace(/^www\./, '');
+          if (host.includes('economictimes')) publisher = 'Economic Times';
+          else if (host.includes('moneycontrol')) publisher = 'Moneycontrol';
+          else if (host.includes('livemint')) publisher = 'Livemint';
+          else if (host.includes('business-standard')) publisher = 'Business Standard';
+          else if (host.includes('ndtvprofit')) publisher = 'NDTV Profit';
+          else if (host.includes('cnbctv18')) publisher = 'CNBC-TV18';
+          else if (host.includes('financialexpress')) publisher = 'Financial Express';
+          else if (host.includes('nseindia')) publisher = 'NSE India';
+          else if (host.includes('bseindia')) publisher = 'BSE India';
+          else if (host.includes('groww.in')) publisher = 'Groww';
+          else if (host.includes('t.me') || host.includes('telegram')) publisher = 'Telegram';
+          else if (host.includes('x.com') || host.includes('twitter.com')) publisher = 'X (Twitter)';
+          else if (host.includes('threads.net')) publisher = 'Threads';
+          else if (host.includes('news.google.com')) publisher = 'Google News (IN)';
+          else publisher = host;
+        } catch {}
+      }
+
+      return {
+        cleanTitle,
+        publisher: publisher || fallbackFeedName,
+        feedName: fallbackFeedName
+      };
+    }
+
+    function getLocalDateKey(ts) {
+      const d = new Date(ts);
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    
+    // === Cross-Device Cloud Sync (PC Chrome <-> Mobile) via Google Apps Script ===
+    const CLOUD_SYNC_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbwv3Zb1_KcRerajF_DT6r85p3XIabVX7Fo4MyPT9dpyTXELEIde11VBl8oYte1M_-U/exec';
+    let _cloudPushTimer = null;
+    let _cloudPullInFlight = false;
+
+    function getCloudSyncEndpoint() {
+      return ((state && state.gasProxyUrl) || CLOUD_SYNC_URL_DEFAULT).trim();
+    }
+
+    function getCloudSyncId() {
+      return ((state && state.cloudSyncId) || 'main').trim() || 'main';
+    }
+
+    function buildCloudMeta() {
+      return {
+        watchlist: Array.isArray(state.watchlist) ? state.watchlist : [],
+        deletedWatchlist: Array.isArray(state.deletedWatchlist) ? state.deletedWatchlist : [],
+        tickerStocks: Array.isArray(state.tickerStocks) ? state.tickerStocks : [],
+        hiddenTickerStocks: Array.isArray(state.hiddenTickerStocks) ? state.hiddenTickerStocks : [],
+        tickerSpeed: state.tickerSpeed || 12,
+        tickerColor: state.tickerColor || 'dark',
+        pollMs: state.pollMs || 60000,
+        light: !!state.light,
+        updatedAt: state.cloudUpdatedAt || Date.now()
+      };
+    }
+
+    async function pushCloudState(immediate = false) {
+      if (!navigator.onLine) return;
+      const run = async () => {
+        try {
+          const ep = getCloudSyncEndpoint();
+          if (!ep || !ep.startsWith('http')) return;
+          const sid = getCloudSyncId();
+          state.cloudUpdatedAt = Date.now();
+          const payload = buildCloudMeta();
+          const sep = ep.includes('?') ? '&' : '?';
+          // POST text/plain avoids CORS preflight on Google Apps Script
+          const r = await fetch(`${ep}${sep}action=save_state`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ syncId: sid, data: payload })
+          });
+          if (!r.ok) throw new Error('POST failed');
+          const res = await r.json().catch(() => null);
+          if (res && res.ok) {
+            state.cloudUpdatedAt = res.updatedAt || state.cloudUpdatedAt;
+            try { localStorage.setItem(META_KEY, JSON.stringify({ ...payload, savedAt: Date.now() })); } catch {}
+          }
+        } catch (err) {
+          // Fallback GET save_state for strict mobile browsers
+          try {
+            const ep = getCloudSyncEndpoint();
+            const sid = getCloudSyncId();
+            const sep = ep.includes('?') ? '&' : '?';
+            const dataEnc = encodeURIComponent(JSON.stringify(buildCloudMeta()));
+            await fetch(`${ep}${sep}action=save_state&syncId=${encodeURIComponent(sid)}&data=${dataEnc}`, { cache: 'no-store' });
+          } catch {}
+        }
+      };
+      if (immediate) {
+        if (_cloudPushTimer) clearTimeout(_cloudPushTimer);
+        await run();
+      } else {
+        if (_cloudPushTimer) clearTimeout(_cloudPushTimer);
+        _cloudPushTimer = setTimeout(run, 1200);
+      }
+    }
+
+    async function pullCloudState(forceApply = false) {
+      if (!navigator.onLine || _cloudPullInFlight) return false;
+      _cloudPullInFlight = true;
+      try {
+        const ep = getCloudSyncEndpoint();
+        if (!ep || !ep.startsWith('http')) return false;
+        const sid = getCloudSyncId();
+        const sep = ep.includes('?') ? '&' : '?';
+        const r = await fetch(`${ep}${sep}action=get_state&syncId=${encodeURIComponent(sid)}&_t=${Date.now()}`, { cache: 'no-store' });
+        if (!r.ok) return false;
+        const res = await r.json().catch(() => null);
+        if (!res || !res.ok || !res.data) return false;
+        const remote = res.data;
+        const remoteTs = Number(remote.updatedAt || 0);
+        const localTs = Number(state.cloudUpdatedAt || 0);
+        if (remoteTs <= localTs) return false;
+
+        let changed = false;
+        if (Array.isArray(remote.deletedWatchlist)) {
+          const mergedDel = Array.from(new Set([...(state.deletedWatchlist || []), ...remote.deletedWatchlist].map(x => String(x || '').trim().toUpperCase()).filter(Boolean)));
+          state.deletedWatchlist = mergedDel;
+        }
+        if (Array.isArray(remote.watchlist)) {
+          const delSet = new Set((state.deletedWatchlist || []).map(x => String(x || '').trim().toUpperCase()));
+          const cleanedRemote = remote.watchlist.filter(x => !delSet.has(String(x || '').trim().toUpperCase()));
+          if (JSON.stringify(cleanedRemote) !== JSON.stringify(state.watchlist)) {
+            state.watchlist = cleanedRemote;
+            changed = true;
+          }
+        }
+        if (Array.isArray(remote.tickerStocks) && JSON.stringify(remote.tickerStocks) !== JSON.stringify(state.tickerStocks)) {
+          state.tickerStocks = remote.tickerStocks;
+          changed = true;
+        }
+        if (Array.isArray(remote.hiddenTickerStocks)) {
+          state.hiddenTickerStocks = remote.hiddenTickerStocks;
+        }
+        if (remote.tickerSpeed && remote.tickerSpeed !== state.tickerSpeed) {
+          state.tickerSpeed = remote.tickerSpeed;
+          changed = true;
+        }
+        if (remote.tickerColor && remote.tickerColor !== state.tickerColor) {
+          state.tickerColor = remote.tickerColor;
+          changed = true;
+        }
+        if (remote.pollMs && remote.pollMs !== state.pollMs) {
+          state.pollMs = remote.pollMs;
+          changed = true;
+        }
+        if (typeof remote.light === 'boolean' && remote.light !== !!state.light) {
+          state.light = remote.light;
+          document.body.classList.toggle('light', state.light);
+          const tb = document.getElementById('themeBtn');
+          if (tb) tb.textContent = state.light ? '🌙' : '☀️';
+          changed = true;
+        }
+        state.cloudUpdatedAt = remoteTs || Date.now();
+        window._suppressCloudPush = true;
+        saveMetaOnly();
+        window._suppressCloudPush = false;
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+        if (changed) {
+          renderTickerBanner();
+          renderActiveTab();
+          fetchLiveTickerPrices().catch(() => {});
+        }
+        return changed;
+      } catch {
+        return false;
+      } finally {
+        _cloudPullInFlight = false;
+      }
+    }
+
+    function save() {
+      state.news = state.news.slice().sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      if (state.news.length > 2000) state.news = state.news.slice(0, 2000);
+      saveMetaOnly();
+      try {
+        localStorage.setItem(STORE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Auto-trim news if localStorage quota is hit so watchlist & pinned ticker ALWAYS persist
+        for (const lim of [1200, 800, 400]) {
+          try {
+            state.news = state.news.slice(0, lim);
+            localStorage.setItem(STORE_KEY, JSON.stringify(state));
+            break;
+          } catch (e2) {}
+        }
+      }
+      updateStats();
+      updateNotifBellBadge();
+      renderTickerBanner();
+      const _nbg = document.getElementById('notifModalBg');
+      if (_nbg && _nbg.classList.contains('open')) renderNotifDrawer();
+    }
+
+    function classifyNews(title, desc) {
+      const text = (title + ' ' + desc).toLowerCase();
+      if (/(bulk deal|block deal|bought stake|acquires stake|stake purchase|mutual fund buys|fii buys|dii buys)/i.test(text)) {
+        return 'Bulk / Block Deals';
+      }
+      if (/(esop|esop 2024|employee stock option|esps|allotment of equity shares|share allotment|allots shares)/i.test(text)) {
+        return 'ESOP / Allotment';
+      }
+      if (/(rights issue|right issue)/i.test(text)) {
+        return 'Rights Issue';
+      }
+      if (/(buyback|buy-back|share repurchase|tender offer)/i.test(text)) {
+        return 'Buyback';
+      }
+      if (/(reverse split|reverse stock split|share consolidation)/i.test(text)) {
+        return 'Reverse Split / Consolidation';
+      }
+      if (/(reduction of capital|capital reduction|extinguishment of shares)/i.test(text)) {
+        return 'Capital Reduction';
+      }
+      if (/(delisting|open offer|exit offer)/i.test(text)) {
+        return 'Delisting / Open Offer';
+      }
+      if (/(warrants|preferential issue|preferential allotment|qip|convertible debentures)/i.test(text)) {
+        return 'Warrants / Preferential';
+      }
+      if (/(penalty|fine|gst|tax demand|income tax|ed raid|it raid|cbi|sebi order|court|relief|lawsuit|litigation|arbitration|show cause)/i.test(text)) {
+        return 'Legal / Case / GST';
+      }
+      if (/(buy|sell|hold|overvalued|undervalued|target raised|target cut|target hike|target price|target rs|brokerage|upgrade|downgrade|outperform|accumulate|rating|initiates coverage)/i.test(text)) {
+        return 'Broker Target / Call';
+      }
+      if (/(order win|bags order|bagged order|contract|work order|loa|receives order|secures order)/i.test(text)) {
+        return 'Order Win';
+      }
+      if (/(demerger|merger|amalgamation|spin-off|hives off|acquisition|acquires)/i.test(text)) {
+        return 'Demerger / M&A';
+      }
+      if (/(stock split|sub-division|bonus issue|bonus share)/i.test(text)) {
+        return 'Stock Split / Bonus';
+      }
+      if (/(dividend|interim dividend|final dividend|special dividend|record date|ex-date)/i.test(text)) {
+        return 'Dividend';
+      }
+      if (/(rumor|rumours|buzz|buzzing|report says|in talks|eyeing|likely to|mulls|considering|stake sale|block deal|bulk deal|whisper|speculation)/i.test(text)) {
+        return 'Rumors / Buzz';
+      }
+      if (/(quarterly result|q1|q2|q3|q4|net profit|revenue|filing|board meeting|regulation 30)/i.test(text)) {
+        return 'Results / Filing';
+      }
+      return 'Market News';
+    }
+
+    function catBadge(cat) {
+      if (cat === 'Order Win') return 'b-success';
+      if (cat === 'Broker Target / Call') return 'b-warn';
+      if (cat === 'Dividend' || cat === 'Stock Split / Bonus') return 'b-primary';
+      if (cat === 'Demerger / M&A' || cat === 'Legal / Case / GST') return 'b-danger';
+      return 'b-primary';
+    }
+
+    function matchesWatchlist(item, specificSym = '') {
+      const targetList = specificSym ? [specificSym] : state.watchlist;
+      if (item.watchTag && targetList.some(sym => sym.trim().toUpperCase() === String(item.watchTag).toUpperCase())) {
+        return true;
+      }
+      const hay = (item.title + ' ' + (item.publisher || '') + ' ' + (item.source || '')).toUpperCase();
+      return targetList.some(sym => {
+        const s = sym.trim().toUpperCase();
+        return s && hay.includes(s);
+      });
+    }
+
+    const BLOCKED_DOMAINS = [
+      'bookmyshow.com', 'in.bookmyshow.com', 'paytm.com/movies', 'district.in',
+      'imdb.com', 'rottentomatoes.com', 'justwatch.com', 'filmibeat.com',
+      'bollywoodhungama.com', 'pinkvilla.com', 'koimoi.com', 'sacnilk.com',
+      'spotify.com', 'gaana.com', 'jiosaavn.com', 'zomato.com/events'
+    ];
+    const JUNK_TEXT_RE = /\b(cinema|movie tickets|showtimes|box office collection|ott release|trailer|song lyrics|horoscope|zodiac|astrology|pvr:\s|inox:|cinepolis|concert tickets|stand-up comedy|wedding venue|music composer|debut|rohit shetty|golmaal|shipbuilding clusters|coastal states|bonds climb|bargain buying|legacy brands|gen z|metro line|phase 2|kashigaon|company background)\b/i;
+    const STRICT_STOCK_RE = /\b(nse|bse|sensex|nifty|stock|stocks|share|shares|equity|equities|ipo|fpo|demerger|merger|buyback|dividend|bonus|split|esop|allotment|q[1-4]|fy2[4-9]|earnings|quarterly results|profit|revenue|order win|contract|target price|price target|target|brokerage|broker call|analyst call|initiate coverage|initiates coverage|overweight|underweight|equal-?weight|neutral|outperform|underperform|accumulate|reduce|buy rating|sell rating|hold rating|upgrade|downgrade|fii|dii|mutual fund|promoter|market cap|ltp|listing|sebi|warrants|rights issue|delisting|stake|cfo resigns|ceo resigns|md resigns|board meeting|valuation|fundraise|fundraising|jefferies|morgan stanley|goldman sachs|citigroup|citi|ubs|nomura|bofa|bank of america|jpmorgan|jp morgan|macquarie|clsa|hsbc|motilal oswal|kotak institutional|icici securities|hdfc securities|nuvama|jm financial|amBit|ambit|iifl|axis capital|edelweiss|sharekhan)\b/i;
+    
+    function isBrokerTargetHeadline(title, desc) {
+      const t = `${title || ''} ${desc || ''}`.toLowerCase();
+      return /(target price|price target|brokerage|broker call|analyst call|initiates? coverage|overweight|underweight|outperform|underperform|accumulate|buy rating|sell rating|hold rating|upgrade|downgrade|jefferies|morgan stanley|goldman sachs|nomura|ubs|bofa|jpmorgan|macquarie|clsa|motilal oswal|nuvama|iifl)/i.test(t);
+    }
+
+    function isStrictStockHeadline(title, link, publisher, source, watchTag) {
+      const comb = `${title || ''} ${publisher || ''} ${source || ''}`.toLowerCase();
+      if (/\b(bulk deal|block deal|stake purchase|target price|price target|brokerage|upgrade|downgrade)\b/i.test(comb) && !isBlockedNonStockItem(title, link, publisher, source, !!watchTag)) {
+        return true;
+      }
+      const text = `${title || ''} ${publisher || ''} ${source || ''}`.trim();
+      if (!text) return false;
+      if (/^company background\s*[:>-]/i.test(text)) return false;
+      if (STRICT_STOCK_RE.test(text)) return true;
+      if (watchTag && typeof matchesStockRelevance === 'function') {
+        return matchesStockRelevance(watchTag, title, '', link);
+      }
+      return false;
+    }
+    const EQUITY_SIGNAL_RE = /\b(nse|bse|sensex|nifty|share|shares|stock|stocks|ipo|fpo|demerger|merger|buyback|dividend|bonus|split|esop|allotment|q1|q2|q3|q4|fy2[5-9]|earnings|profit|revenue|order win|contract|target price|brokerage|upgrade|downgrade|fii|dii|mutual fund|promoter|market cap|ltp|listing|announces|filing|sebi|warrants|rights issue|delisting|stake)\b/i;
+
+    function isBlockedNonStockItem(title, link, publisher, source, isWatchlistQuery) {
+      const host = (() => {
+        try { return new URL(link || '').hostname.replace(/^www\./, '').toLowerCase(); }
+        catch { return ''; }
+      })();
+      const pubLower = (publisher || '').toLowerCase();
+      const srcLower = (source || '').toLowerCase();
+      if (BLOCKED_DOMAINS.some(d => host === d || host.endsWith('.' + d) || pubLower.includes('bookmyshow') || srcLower.includes('bookmyshow'))) {
+        return true;
+      }
+      const combined = `${title || ''} ${publisher || ''} ${source || ''}`;
+      if (JUNK_TEXT_RE.test(combined)) return true;
+      if (isWatchlistQuery) {
+        // Watchlist items must either have equity context or explicit company/symbol match
+        const hasFinanceContext = EQUITY_SIGNAL_RE.test(combined) || /groww\.in|moneycontrol|economictimes|livemint|business-standard|ndtvprofit|cnbctv18|bseindia|nseindia|screener|trendlyne/i.test(host + ' ' + pubLower);
+        if (!hasFinanceContext && /\b(tsx futures|u\.s\. inflation|us inflation|nasdaq futures|dow futures|oil prices today)\b/i.test(combined)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function getCompanySearchTerms(sym) {
+      const s = (sym || '').trim().toUpperCase();
+      const map = {
+        'INFY': ['Infosys', 'INFY'],
+        'TCS': ['Tata Consultancy Services', 'TCS'],
+        'WIPRO': ['Wipro', 'WIPRO'],
+        'RELIANCE': ['Reliance Industries', 'RIL'],
+        'VEDL': ['Vedanta', 'VEDL'],
+        'HFCL': ['HFCL'],
+        'KAYNES': ['Kaynes Technology', 'KAYNES'],
+        'IFCI': ['IFCI'],
+        'MEESHO': ['Meesho'],
+        'HDFCBANK': ['HDFC Bank'],
+        'ICICIBANK': ['ICICI Bank'],
+        'SBIN': ['State Bank of India', 'SBI'],
+        'TATAMOTORS': ['Tata Motors']
+      };
+      const terms = new Set([s]);
+      if (map[s]) map[s].forEach(t => terms.add(t));
+      return Array.from(terms);
+    }
+
+    function matchesStockRelevance(sym, title, desc, link) {
+      const s = (sym || '').trim().toUpperCase();
+      if (!s) return true;
+      const hay = `${title || ''} ${desc || ''} ${link || ''}`.toLowerCase();
+      const terms = getCompanySearchTerms(s).map(t => t.toLowerCase());
+      const directMatch = terms.some(t => {
+        if (t.length <= 2) return new RegExp(`(^|[^a-z0-9])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(hay);
+        return hay.includes(t);
+      });
+      if (!directMatch) return false;
+      return !isBlockedNonStockItem(title, link, '', '', true);
+    }
+
+
+    function updateTodayCalBadge() {
+      const now = new Date();
+      const mEl = document.getElementById('calIconMonth');
+      const dEl = document.getElementById('calIconDay');
+      if (mEl) mEl.textContent = now.toLocaleDateString('en-IN', { month: 'short' }).toUpperCase();
+      if (dEl) dEl.textContent = String(now.getDate());
+    }
+
+    const TICKER_COLORS = {
+      dark: { bg: '#0f172a', border: '#334155' },
+      navy: { bg: '#1e1b4b', border: '#818cf8' },
+      emerald: { bg: '#064e3b', border: '#10b981' },
+      black: { bg: '#000000', border: '#52525b' },
+      amber: { bg: '#78350f', border: '#fbbf24' }
+    };
+    function applyTickerStyle() {
+      const wrap = document.getElementById('tickerWrap');
+      const track = document.getElementById('tickerTrack');
+      const color = state.tickerColor || 'dark';
+      const preset = TICKER_COLORS[color] || TICKER_COLORS.dark;
+      const dur = Math.max(4, parseInt(state.tickerSpeed, 10) || 28);
+      if (wrap) {
+        wrap.className = 'ticker-wrap ticker-' + color;
+        wrap.style.setProperty('background-color', preset.bg, 'important');
+        wrap.style.setProperty('border-bottom-color', preset.border, 'important');
+      }
+      if (track) {
+        // Use Web Animations API for instant, guaranteed live speed changes
+        track.style.animation = 'none';
+        if (window._tickerAnim && typeof window._tickerAnim.cancel === 'function') {
+          window._tickerAnim.cancel();
+        }
+        const startTickerAnim = () => {
+          const halfW = track.scrollWidth / 2;
+          if (halfW > 0 && track.animate) {
+            window._tickerAnim = track.animate(
+              [
+                { transform: 'translateX(0px)' },
+                { transform: `translateX(-${halfW}px)` }
+              ],
+              {
+                duration: dur * 1000,
+                iterations: Infinity,
+                easing: 'linear'
+              }
+            );
+          } else {
+            track.style.animation = `tickerMove ${dur}s linear infinite`;
+          }
+        };
+        requestAnimationFrame(startTickerAnim);
+      }
+    }
+
+    function setTickerSpeed(sec) {
+      state.tickerSpeed = parseInt(sec, 10) || 28;
+      saveMetaOnly();
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+      applyTickerStyle();
+    }
+
+    function setTickerColor(preset) {
+      state.tickerColor = preset || 'dark';
+      saveMetaOnly();
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+      applyTickerStyle();
+    }
+
+    function toggleTickerStock(sym) {
+      const s = String(sym || '').trim().toUpperCase();
+      if (!s) return;
+      if (!Array.isArray(state.tickerStocks)) state.tickerStocks = [];
+      const idx = state.tickerStocks.indexOf(s);
+      if (idx >= 0) {
+        state.tickerStocks.splice(idx, 1);
+      } else {
+        state.tickerStocks.push(s);
+        state.hiddenTickerStocks = (state.hiddenTickerStocks || []).filter(x => String(x).toUpperCase() !== s);
+      }
+      save();
+      renderTickerBanner();
+      try { pruneNonStockItems(); } catch(e) {}
+    renderActiveTab();
+      fetchLiveTickerPrices();
+    }
+
+    function isNSEMarketOpenNow() {
+      const nowIST = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+      const dayIST = nowIST.getDay();
+      const minsIST = nowIST.getHours() * 60 + nowIST.getMinutes();
+      return dayIST >= 1 && dayIST <= 5 && minsIST >= (9 * 60 + 15) && minsIST <= (15 * 60 + 30);
+    }
+
+    function getAllTickerStocks() {
+      const wl = Array.isArray(state.watchlist) ? state.watchlist.map(s => String(s || '').trim().toUpperCase()).filter(Boolean) : [];
+      const wlSet = new Set(wl);
+      const hiddenSet = new Set((Array.isArray(state.hiddenTickerStocks) ? state.hiddenTickerStocks : []).map(s => String(s || '').trim().toUpperCase()));
+      const pinnedRaw = Array.isArray(state.tickerStocks) ? state.tickerStocks : [];
+      // Strictly ONLY stocks in current watchlist (unlimited), excluding user-removed ticker stocks
+      const seen = new Set();
+      const out = [];
+      for (const s of pinnedRaw) {
+        const clean = String(s || '').trim().toUpperCase();
+        if (!clean || !wlSet.has(clean) || hiddenSet.has(clean) || seen.has(clean)) continue;
+        seen.add(clean);
+        out.push(clean);
+      }
+      for (const clean of wl) {
+        if (hiddenSet.has(clean) || seen.has(clean)) continue;
+        seen.add(clean);
+        out.push(clean);
+      }
+      return out;
+    }
+
+    function removeFromTicker(sym) {
+      const s = String(sym || '').trim().toUpperCase();
+      if (!s) return;
+      if (!Array.isArray(state.hiddenTickerStocks)) state.hiddenTickerStocks = [];
+      if (!state.hiddenTickerStocks.includes(s)) state.hiddenTickerStocks.push(s);
+      if (Array.isArray(state.tickerStocks)) {
+        state.tickerStocks = state.tickerStocks.filter(x => String(x).toUpperCase() !== s);
+      }
+      save();
+      renderTickerBanner();
+      renderActiveTab();
+      showToast({ category: 'Market News', ts: Date.now(), title: `${s} removed from Ticker.`, publisher: 'Ticker' });
+    }
+
+    function restoreToTicker(sym) {
+      const s = String(sym || '').trim().toUpperCase();
+      if (!s) return;
+      state.hiddenTickerStocks = (state.hiddenTickerStocks || []).filter(x => String(x).toUpperCase() !== s);
+      if (!Array.isArray(state.tickerStocks)) state.tickerStocks = [];
+      if (!state.tickerStocks.includes(s)) state.tickerStocks.push(s);
+      save();
+      renderTickerBanner();
+      renderActiveTab();
+      fetchLiveTickerPrices();
+    }
+
+    function renderTickerBanner() {
+      const track = document.getElementById('tickerTrack');
+      if (!track) return;
+      const list = getAllTickerStocks();
+      if (!list.length) {
+        const hiddenCnt = (state.hiddenTickerStocks || []).length;
+        track.innerHTML = `<div class="ticker-item" onclick="${hiddenCnt ? 'restoreToTicker(state.hiddenTickerStocks[0])' : ''}"><div class="t-card-top"><span class="t-logo-dot">★</span><span>TICKER</span></div><div class="t-card-price-row">--</div><div class="t-card-delta t-flat">${hiddenCnt ? 'Hidden (' + hiddenCnt + ') • Tap to restore' : 'Add stocks in Watchlist'}</div></div>`;
+        return;
+      }
+      const pinnedSet = new Set((Array.isArray(state.tickerStocks) ? state.tickerStocks : []).map(s => String(s).trim().toUpperCase()));
+      const marketOpen = isNSEMarketOpenNow();
+      const chunks = list.map(sym => {
+        const p = state.livePrices && state.livePrices[sym];
+        const isPinned = pinnedSet.has(sym);
+        const badgeCls = isPinned ? 't-logo-dot t-pinned' : 't-logo-dot';
+        const dotCls = marketOpen ? 't-sym-dot live' : 't-sym-dot';
+        const safeSym = sym.replace(/'/g, "\\'");
+        const initials = sym.replace(/[^A-Z0-9]/g, '').slice(0, 1) || 'S';
+        if (p && typeof p.price === 'number') {
+          const prevClose = (typeof p.prevClose === 'number' && p.prevClose > 0) ? p.prevClose : p.price;
+          const absChg = typeof p.absChange === 'number' ? p.absChange : (p.price - prevClose);
+          const pctChg = typeof p.changePct === 'number' ? p.changePct : (prevClose ? (absChg / prevClose) * 100 : 0);
+          const chgCls = absChg > 0 ? 't-up' : (absChg < 0 ? 't-down' : 't-flat');
+          const sign = absChg > 0 ? '+' : '';
+          const tag = marketOpen ? 'CMP' : 'LTP';
+          return `<div class="ticker-item" onclick="openAiStockModal('${safeSym}')" title="${isPinned ? 'Pinned • ' : ''}${marketOpen ? 'Live CMP' : 'Market Closed — Last Trade Price'}">
+            <div class="t-card-top">
+              <span class="${badgeCls}">${isPinned ? '★' : initials}</span>
+              <span>${sym}</span>
+              <span class="${dotCls}"></span>
+              <button type="button" class="t-rm-btn" title="Remove ${sym} from Ticker" onclick="event.stopPropagation(); removeFromTicker('${safeSym}');">×</button>
+            </div>
+            <div class="t-card-price-row">
+              <span>${p.price.toFixed(2)}</span>
+              <span class="t-exch-tag">${tag}</span>
+            </div>
+            <div class="t-card-delta ${chgCls}">${sign}${absChg.toFixed(2)} (${sign}${pctChg.toFixed(2)}%)</div>
+          </div>`;
+        }
+        const statusTxt = (p && p.failed) ? 'N/A • Tap AI' : 'Fetching...';
+        return `<div class="ticker-item" onclick="openAiStockModal('${safeSym}')">
+          <div class="t-card-top">
+            <span class="${badgeCls}">${isPinned ? '★' : initials}</span>
+            <span>${sym}</span>
+            <span class="${dotCls}"></span>
+            <button type="button" class="t-rm-btn" title="Remove ${sym} from Ticker" onclick="event.stopPropagation(); removeFromTicker('${safeSym}');">×</button>
+          </div>
+          <div class="t-card-price-row"><span>--</span><span class="t-exch-tag">${marketOpen ? 'CMP' : 'LTP'}</span></div>
+          <div class="t-card-delta t-flat">${statusTxt}</div>
+        </div>`;
+      }).join('');
+      track.innerHTML = chunks + chunks;
+      applyTickerStyle();
+    }
+
+    async function fetchQuoteSingle(sym) {
+      const rawSym = String(sym || '').trim().toUpperCase();
+      if (!rawSym) return null;
+      const ALIASES = {
+        'VEDANTA': 'VEDL',
+        'VEDANTA LTD': 'VEDL',
+        'VEDL': 'VEDL',
+        'L&T': 'LT',
+        'M&M': 'MM',
+        'BAJAJ AUTO': 'BAJAJ-AUTO',
+        'ZOMATO': 'ETERNAL',
+        'INCREDFIN': 'INCREDFIN',
+        'APOLLO MICRO SYSTEMS': 'APOLLO',
+        'APOLLO MICRO': 'APOLLO'
+      };
+      const mapped = ALIASES[rawSym] || rawSym;
+      const clean = mapped.replace(/\s+/g, '').replace(/\.(NS|BO)$/i, '');
+      if (!clean) return null;
+      const isMarketOpen = isNSEMarketOpenNow();
+
+      const fetchWithTimeout = (url, ms = 6000) => {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), ms);
+        return fetch(url, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(t));
+      };
+
+      const wrapProxies = (targetUrl) => [
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+        `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`,
+        `https://thingproxy.freeboard.io/fetch/${targetUrl}`,
+        `https://api.cors.lol/?url=${encodeURIComponent(targetUrl)}`
+      ];
+
+      const parseChartPayload = (data) => {
+        if (!data || typeof data !== 'object') return null;
+        if (typeof data.contents === 'string') {
+          try { data = JSON.parse(data.contents); } catch {}
+        }
+        const result = data?.chart?.result?.[0];
+        const meta = result?.meta;
+        const closes = (result?.indicators?.quote?.[0]?.close || []).filter(v => typeof v === 'number' && !isNaN(v) && v > 0);
+        const price = (meta && typeof meta.regularMarketPrice === 'number' && meta.regularMarketPrice > 0)
+          ? meta.regularMarketPrice
+          : (closes.length ? closes[closes.length - 1] : null);
+        if (typeof price !== 'number' || !(price > 0)) return null;
+        const prev = (meta && typeof meta.chartPreviousClose === 'number' && meta.chartPreviousClose > 0)
+          ? meta.chartPreviousClose
+          : ((meta && typeof meta.previousClose === 'number' && meta.previousClose > 0)
+            ? meta.previousClose
+            : (closes.length >= 2 ? closes[closes.length - 2] : price));
+        const absChange = price - prev;
+        const chg = prev ? (absChange / prev) * 100 : 0;
+        return {
+          price,
+          prevClose: prev,
+          absChange,
+          changePct: chg,
+          isMarketClosed: !isMarketOpen,
+          high52: meta?.fiftyTwoWeekHigh || null,
+          low52: meta?.fiftyTwoWeekLow || null,
+          failed: false,
+          source: 'Yahoo',
+          updatedAt: Date.now()
+        };
+      };
+
+      // 1. Yahoo v8 chart (.NS & .BO)
+      for (const sfx of ['.NS', '.BO']) {
+        const yfUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(clean)}${sfx}?interval=1d&range=5d`;
+        const eps = wrapProxies(yfUrl);
+        try {
+          const quote = await Promise.any(eps.map(async (ep) => {
+            const res = await fetchWithTimeout(ep, 6000);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+            const parsed = parseChartPayload(data);
+            if (!parsed) throw new Error('Invalid chart');
+            return parsed;
+          }));
+          if (quote) return quote;
+        } catch {}
+      }
+
+      // 2. Yahoo v7 quote fallback
+      try {
+        const v7Url = `https://query1.finance.yahoo.com/v7/finance/quote?symbols=${encodeURIComponent(clean + '.NS')},${encodeURIComponent(clean + '.BO')}`;
+        const eps = wrapProxies(v7Url);
+        const quote = await Promise.any(eps.map(async (ep) => {
+          const res = await fetchWithTimeout(ep, 6000);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const j = await res.json();
+          const q = j?.quoteResponse?.result?.[0];
+          const price = q?.regularMarketPrice || q?.postMarketPrice;
+          if (typeof price !== 'number' || !(price > 0)) throw new Error('No v7 price');
+          const prev = q?.regularMarketPreviousClose || price;
+          const absChange = price - prev;
+          const chg = prev ? (absChange / prev) * 100 : 0;
+          return {
+            price,
+            prevClose: prev,
+            absChange,
+            changePct: chg,
+            isMarketClosed: !isMarketOpen,
+            high52: q?.fiftyTwoWeekHigh || null,
+            low52: q?.fiftyTwoWeekLow || null,
+            failed: false,
+            source: 'YahooV7',
+            updatedAt: Date.now()
+          };
+        }));
+        if (quote) return quote;
+      } catch {}
+
+      // 3. Google Finance HTML scrape fallback (NSE & BOM)
+      for (const exch of ['NSE', 'BOM']) {
+        const gfUrl = `https://www.google.com/finance/quote/${encodeURIComponent(clean)}:${exch}`;
+        const eps = wrapProxies(gfUrl);
+        try {
+          const quote = await Promise.any(eps.map(async (ep) => {
+            const res = await fetchWithTimeout(ep, 6500);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const txt = await res.text();
+            const mPrice = txt.match(/data-last-price="([0-9.,]+)"/) || txt.match(/class="YMlKec fxKbKc"[^>]*>\s*(?:&#8377;|₹|Rs\.?)?\s*([0-9,]+\.?[0-9]*)\s*</i);
+            if (!mPrice) throw new Error('No GF price');
+            const price = parseFloat(mPrice[1].replace(/,/g, ''));
+            if (!(price > 0)) throw new Error('Invalid GF price');
+            const mPrev = txt.match(/data-previous-close="([0-9.,]+)"/);
+            const prev = mPrev ? (parseFloat(mPrev[1].replace(/,/g, '')) || price) : price;
+            const absChange = price - prev;
+            const chg = prev ? (absChange / prev) * 100 : 0;
+            return {
+              price,
+              prevClose: prev,
+              absChange,
+              changePct: chg,
+              isMarketClosed: !isMarketOpen,
+              high52: null,
+              low52: null,
+              failed: false,
+              source: 'GoogleFinance',
+              updatedAt: Date.now()
+            };
+          }));
+          if (quote) return quote;
+        } catch {}
+      }
+
+      return null;
+    }
+
+    let _isFetchingTicker = false;
+    async function fetchLiveTickerPrices() {
+      if (!navigator.onLine || _isFetchingTicker) return;
+      _isFetchingTicker = true;
+      const list = getAllTickerStocks();
+      if (!list.length) { _isFetchingTicker = false; return; }
+      if (!state.livePrices) state.livePrices = {};
+
+      // Concurrent worker pool (6 in parallel) so unlimited stocks sync fast
+      const concurrency = Math.min(6, list.length);
+      let cursor = 0;
+      let dirty = false;
+
+      async function worker() {
+        while (cursor < list.length) {
+          const sym = list[cursor++];
+          const q = await fetchQuoteSingle(sym);
+          if (q) {
+            state.livePrices[sym] = q;
+            dirty = true;
+          } else if (!state.livePrices[sym] || typeof state.livePrices[sym].price !== 'number') {
+            state.livePrices[sym] = { failed: true, updatedAt: Date.now() };
+          }
+          renderTickerBanner();
+        }
+      }
+
+      await Promise.all(Array.from({ length: concurrency }, worker));
+      if (dirty) {
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+      }
+      _isFetchingTicker = false;
+    }
+
+    function closeAiModal() {
+      const bg = document.getElementById('aiModalBg');
+      if (bg) bg.classList.remove('open');
+    }
+
+    function copyAiResearchPrompt(sym, encodedPrompt) {
+      const text = decodeURIComponent(encodedPrompt || '');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast({ category: 'Market News', ts: Date.now(), title: `${sym} AI research prompt copied!`, publisher: 'AI Tool' });
+        }).catch(() => {});
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch {}
+        document.body.removeChild(ta);
+        showToast({ category: 'Market News', ts: Date.now(), title: `${sym} AI research prompt copied!`, publisher: 'AI Tool' });
+      }
+    }
+
+    async function openAiStockModal(sym) {
+      const s = String(sym || '').trim().toUpperCase();
+      const bg = document.getElementById('aiModalBg');
+      const titleEl = document.getElementById('aiModalTitle');
+      const bodyEl = document.getElementById('aiModalBody');
+      if (!bg || !titleEl || !bodyEl) return;
+
+      titleEl.textContent = `✨ AI Complete Analysis: ${s} (NSE/BSE)`;
+      bodyEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);">Fetching live Technicals, Fundamentals (Screener/Yahoo/GAS), Broker Targets &amp; Verdict for <strong>${s}</strong>...</div>`;
+      bg.classList.add('open');
+
+      const gfSearchUrl = `https://www.google.com/finance/quote/${encodeURIComponent(s)}:NSE`;
+      const gfBseUrl = `https://www.google.com/finance/quote/${encodeURIComponent(s)}:BOM`;
+      const screenerUrl = `https://www.screener.in/company/${encodeURIComponent(s)}/consolidated/`;
+      const trendlyneUrl = `https://trendlyne.com/equity/search/?q=${encodeURIComponent(s)}`;
+      const tvUrl = `https://in.tradingview.com/chart/?symbol=NSE:${encodeURIComponent(s)}`;
+      const tickertapeUrl = `https://www.tickertape.in/search?q=${encodeURIComponent(s)}`;
+      const nseUrl = `https://www.nseindia.com/get-quotes/equity?symbol=${encodeURIComponent(s)}`;
+
+      const aiPrompt = `Give a complete, institutional-grade Technical & Fundamental Analysis of ${s} (NSE/BSE, latest 2026 data): 1) Technicals: CMP, RSI(14), MACD signal, 20/50/200 DMA, ATR/volatility, 52W High/Low, Support & Resistance. 2) Fundamentals: Market Cap, P/E, P/B, ROE, ROCE, Debt/Equity, Dividend Yield, Promoter Holding, Face Value. 3) Broker Targets (last 30-90 days): Buy/Hold/Sell consensus, target ₹, upside/downside %. 4) Key catalysts, risks & verdict.`;
+      const geminiUrl = `https://gemini.google.com/app?q=${encodeURIComponent(aiPrompt)}`;
+      const perplexityUrl = `https://www.perplexity.ai/search?q=${encodeURIComponent(aiPrompt)}`;
+      const chatgptUrl = `https://chatgpt.com/?q=${encodeURIComponent(aiPrompt)}`;
+
+      const ALIASES = {
+        'VEDANTA': 'VEDL', 'VEDANTA LTD': 'VEDL', 'VEDL': 'VEDL',
+        'APOLLO MICRO SYSTEMS': 'APOLLO', 'APOLLO MICRO': 'APOLLO',
+        'L&T': 'LT', 'M&M': 'MM', 'ZOMATO': 'ETERNAL'
+      };
+      const clean = (ALIASES[s] || s).replace(/\s+/g, '');
+
+      const DEFAULT_GAS = 'https://script.google.com/macros/s/AKfycbwv3Zb1_KcRerajF_DT6r85p3XIabVX7Fo4MyPT9dpyTXELEIde11VBl8oYte1M_-U/exec';
+      const gas = ((state && state.gasProxyUrl) || DEFAULT_GAS).trim();
+
+      const fetchViaGasOrProxies = async (targetUrl, ms = 7500) => {
+        const eps = [
+          ...(gas ? [`${gas}${gas.includes('?') ? '&' : '?'}url=${encodeURIComponent(targetUrl)}`] : []),
+          `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+          `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
+          `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`
+        ];
+        return Promise.any(eps.map(async (ep) => {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), ms);
+          const res = await fetch(ep, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(t));
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const txt = await res.text();
+          if (!txt || txt.length < 40) throw new Error('Empty');
+          return txt;
+        }));
+      };
+
+      const calcEma = (arr, period) => {
+        if (!arr || arr.length < period) return null;
+        const k = 2 / (period + 1);
+        let ema = arr.slice(0, period).reduce((a, b) => a + b, 0) / period;
+        for (let i = period; i < arr.length; i++) ema = arr[i] * k + ema * (1 - k);
+        return ema;
+      };
+      const calcRsi14 = (arr) => {
+        if (!arr || arr.length < 15) return null;
+        let gains = 0, losses = 0;
+        for (let i = arr.length - 14; i < arr.length; i++) {
+          const d = arr[i] - arr[i - 1];
+          if (d > 0) gains += d; else losses += Math.abs(d);
+        }
+        const avgG = gains / 14, avgL = losses / 14;
+        if (avgL === 0) return 100;
+        return 100 - (100 / (1 + (avgG / avgL)));
+      };
+      const calcMacd = (arr) => {
+        if (!arr || arr.length < 26) return null;
+        const e12 = calcEma(arr, 12), e26 = calcEma(arr, 26);
+        if (e12 === null || e26 === null) return null;
+        const m = e12 - e26;
+        return { macd: m, bias: m >= 0 ? 'Bullish (MACD > 0)' : 'Bearish (MACD < 0)' };
+      };
+      const fmtCr = (n) => {
+        if (typeof n !== 'number' || isNaN(n) || n <= 0) return 'N/A';
+        const cr = n / 1e7;
+        if (cr >= 100000) return `₹${(cr / 100000).toFixed(2)} L Cr`;
+        if (cr >= 1000) return `₹${Math.round(cr).toLocaleString('en-IN')} Cr`;
+        return `₹${cr.toFixed(1)} Cr`;
+      };
+
+      let cmp = (state.livePrices && state.livePrices[s] && typeof state.livePrices[s].price === 'number') ? state.livePrices[s].price : null;
+      let chgPct = (state.livePrices && state.livePrices[s] && typeof state.livePrices[s].changePct === 'number') ? state.livePrices[s].changePct : null;
+      let high52 = null, low52 = null, rsiVal = null, sma20 = null, sma50 = null, sma200 = null, ema20 = null, macdInfo = null;
+      let support3m = null, resist3m = null, atrPct = null, volRatio = null;
+      let fundSource = 'Live Check';
+
+      const fund = {
+        mcap: 'N/A', pe: 'N/A', pb: 'N/A', eps: 'N/A', divYield: 'N/A',
+        roe: 'N/A', roce: 'N/A', de: 'N/A', bookVal: 'N/A', promoter: 'N/A', faceVal: 'N/A',
+        targetMean: null, targetHigh: null, targetLow: null, recKey: '', analysts: 0
+      };
+
+      if (navigator.onLine) {
+        // 1. Chart (.NS fallback .BO)
+        for (const sfx of ['.NS', '.BO']) {
+          try {
+            const cUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(clean)}${sfx}?interval=1d&range=1y`;
+            const cJson = JSON.parse(await fetchViaGasOrProxies(cUrl, 7000));
+            const result = cJson?.chart?.result?.[0];
+            const meta = result?.meta;
+            const q = result?.indicators?.quote?.[0] || {};
+            const closes = (q.close || []).filter(v => typeof v === 'number' && !isNaN(v));
+            const highs = (q.high || []).filter(v => typeof v === 'number' && !isNaN(v));
+            const lows = (q.low || []).filter(v => typeof v === 'number' && !isNaN(v));
+            const vols = (q.volume || []).filter(v => typeof v === 'number' && !isNaN(v));
+            if (meta && typeof meta.regularMarketPrice === 'number') {
+              cmp = meta.regularMarketPrice;
+              const prev = meta.chartPreviousClose || meta.previousClose || cmp;
+              chgPct = prev ? ((cmp - prev) / prev) * 100 : 0;
+              high52 = meta.fiftyTwoWeekHigh || (highs.length ? Math.max(...highs) : null);
+              low52 = meta.fiftyTwoWeekLow || (lows.length ? Math.min(...lows) : null);
+              sma20 = closes.length >= 20 ? (closes.slice(-20).reduce((a, b) => a + b, 0) / 20) : null;
+              sma50 = closes.length >= 50 ? (closes.slice(-50).reduce((a, b) => a + b, 0) / 50) : null;
+              sma200 = closes.length >= 200 ? (closes.slice(-200).reduce((a, b) => a + b, 0) / 200) : null;
+              ema20 = calcEma(closes, 20);
+              rsiVal = calcRsi14(closes);
+              macdInfo = calcMacd(closes);
+              const recentC = closes.slice(-63);
+              if (recentC.length >= 5) { support3m = Math.min(...recentC); resist3m = Math.max(...recentC); }
+              if (highs.length >= 14 && lows.length >= 14 && cmp > 0) {
+                const sliceH = highs.slice(-14), sliceL = lows.slice(-14);
+                let sumTr = 0;
+                for (let i = 0; i < 14; i++) sumTr += Math.max(0, sliceH[i] - sliceL[i]);
+                atrPct = ((sumTr / 14) / cmp) * 100;
+              }
+              if (vols.length >= 20) {
+                const avgV = vols.slice(-21, -1).reduce((a, b) => a + b, 0) / 20;
+                const lastV = vols[vols.length - 1];
+                if (avgV > 0) volRatio = lastV / avgV;
+              }
+              state.livePrices[s] = { price: cmp, prevClose: prev, changePct: chgPct, high52, low52, updatedAt: Date.now() };
+              break;
+            }
+          } catch {}
+        }
+
+        // 2. Screener.in HTML (consolidated then standalone)
+        for (const path of [`/company/${encodeURIComponent(clean)}/consolidated/`, `/company/${encodeURIComponent(clean)}/`]) {
+          try {
+            const scrTxt = await fetchViaGasOrProxies(`https://www.screener.in${path}`, 7500);
+            const pick = (lbl) => {
+              const m = scrTxt.match(new RegExp(`class="name">\s*(?:${lbl})\s*</span>[\s\S]*?class="number">([^<]+)</span>`, 'i'));
+              return m ? m[1].trim() : null;
+            };
+            const mcap = pick('Market Cap');
+            const pe = pick('Stock P/E|P/E');
+            const bv = pick('Book Value');
+            const div = pick('Dividend Yield');
+            const roce = pick('ROCE');
+            const roe = pick('ROE');
+            const fv = pick('Face Value');
+            const prom = scrTxt.match(/Promoters[:\s]*([0-9.]+)%?/i);
+            const debt = scrTxt.match(/Debt to equity[:\s]*([0-9.]+)/i);
+            if (mcap || roce || pe) {
+              if (mcap) fund.mcap = `₹${mcap} Cr`;
+              if (pe) fund.pe = pe;
+              if (bv) fund.bookVal = `₹${bv}`;
+              if (div) fund.divYield = `${div}%`;
+              if (roce) fund.roce = `${roce}%`;
+              if (roe) fund.roe = `${roe}%`;
+              if (fv) fund.faceVal = `₹${fv}`;
+              if (prom) fund.promoter = `${prom[1]}%`;
+              if (debt) fund.de = debt[1];
+              fundSource = 'Screener.in';
+              break;
+            }
+          } catch {}
+        }
+
+        // 3. Yahoo quoteSummary enrichment
+        try {
+          const sumUrl = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(clean)}.NS?modules=defaultKeyStatistics,financialData,summaryDetail,price`;
+          const qs = JSON.parse(await fetchViaGasOrProxies(sumUrl, 7000))?.quoteSummary?.result?.[0] || {};
+          const fd = qs.financialData || {}, sd = qs.summaryDetail || {}, ks = qs.defaultKeyStatistics || {}, pr = qs.price || {};
+          if (fund.mcap === 'N/A' && (pr.marketCap?.raw || sd.marketCap?.raw)) fund.mcap = fmtCr(pr.marketCap?.raw || sd.marketCap?.raw);
+          if (fund.pe === 'N/A' && sd.trailingPE?.raw) fund.pe = sd.trailingPE.raw.toFixed(1);
+          if (fund.pb === 'N/A' && ks.priceToBook?.raw) fund.pb = ks.priceToBook.raw.toFixed(2);
+          if (fund.eps === 'N/A' && ks.trailingEps?.raw) fund.eps = `₹${ks.trailingEps.raw.toFixed(2)}`;
+          if (fund.divYield === 'N/A' && sd.dividendYield?.raw) fund.divYield = `${(sd.dividendYield.raw * 100).toFixed(2)}%`;
+          if (fund.roe === 'N/A' && fd.returnOnEquity?.raw) fund.roe = `${(fd.returnOnEquity.raw * 100).toFixed(1)}%`;
+          if (fund.de === 'N/A' && fd.debtToEquity?.raw) fund.de = (fd.debtToEquity.raw / 100).toFixed(2);
+          if (fund.bookVal === 'N/A' && ks.bookValue?.raw) fund.bookVal = `₹${ks.bookValue.raw.toFixed(1)}`;
+          if (fd.targetMeanPrice?.raw) fund.targetMean = fd.targetMeanPrice.raw;
+          if (fd.targetHighPrice?.raw) fund.targetHigh = fd.targetHighPrice.raw;
+          if (fd.targetLowPrice?.raw) fund.targetLow = fd.targetLowPrice.raw;
+          if (fd.recommendationKey) fund.recKey = String(fd.recommendationKey).replace(/_/g, ' ').toUpperCase();
+          if (fd.numberOfAnalystOpinions?.raw) fund.analysts = fd.numberOfAnalystOpinions.raw;
+          if (fundSource === 'Live Check' && fund.mcap !== 'N/A') fundSource = 'Yahoo Finance';
+        } catch {}
+
+        // 4. Google Finance HTML fallback for P/E & Market Cap if still N/A
+        if (fund.pe === 'N/A' || fund.mcap === 'N/A') {
+          try {
+            const gfTxt = await fetchViaGasOrProxies(`https://www.google.com/finance/quote/${encodeURIComponent(clean)}:NSE`, 7000);
+            const peM = gfTxt.match(/P\/E ratio<\/div>[\s\S]*?>([0-9.]+)</i);
+            const mcM = gfTxt.match(/Market cap<\/div>[\s\S]*?>₹?([0-9.,]+\s*[TBMKLCr]*)</i);
+            if (fund.pe === 'N/A' && peM) fund.pe = peM[1];
+            if (fund.mcap === 'N/A' && mcM) fund.mcap = mcM[1];
+            if (peM || mcM) fundSource = fundSource === 'Live Check' ? 'Google Finance' : fundSource + ' + GF';
+          } catch {}
+        }
+      }
+
+      // Compute P/B if CMP & Book Value exist
+      const bvNum = parseFloat(String(fund.bookVal || '').replace(/[^0-9.]/g, ''));
+      if (fund.pb === 'N/A' && cmp && !isNaN(bvNum) && bvNum > 0) fund.pb = (cmp / bvNum).toFixed(2);
+
+      // Scorecards
+      let techScore = 0, techMax = 0;
+      if (cmp && sma20) { techMax += 2; if (cmp > sma20) techScore += 2; }
+      if (cmp && sma50) { techMax += 2; if (cmp > sma50) techScore += 2; }
+      if (cmp && sma200) { techMax += 2; if (cmp > sma200) techScore += 2; }
+      if (rsiVal !== null) { techMax += 2; if (rsiVal >= 45 && rsiVal <= 70) techScore += 2; else if (rsiVal < 35) techScore += 1; }
+      if (macdInfo) { techMax += 2; if (macdInfo.macd >= 0) techScore += 2; }
+      const techVerdict = techMax ? (techScore / techMax >= 0.7 ? 'Bullish Setup' : (techScore / techMax >= 0.4 ? 'Mixed / Sideways' : 'Bearish Pressure')) : 'Use Chart Link';
+
+      let fundScore = 0, fundMax = 0;
+      const peNum = parseFloat(String(fund.pe).replace(/[^0-9.]/g, ''));
+      const roeNum = parseFloat(String(fund.roe).replace(/[^0-9.]/g, ''));
+      const roceNum = parseFloat(String(fund.roce).replace(/[^0-9.]/g, ''));
+      const deNum = parseFloat(String(fund.de).replace(/[^0-9.]/g, ''));
+      if (!isNaN(peNum) && peNum > 0) { fundMax += 2; if (peNum <= 35) fundScore += 2; else if (peNum <= 60) fundScore += 1; }
+      if (!isNaN(roeNum)) { fundMax += 2; if (roeNum >= 15) fundScore += 2; else if (roeNum >= 10) fundScore += 1; }
+      if (!isNaN(roceNum)) { fundMax += 2; if (roceNum >= 16) fundScore += 2; else if (roceNum >= 12) fundScore += 1; }
+      if (!isNaN(deNum)) { fundMax += 2; if (deNum <= 0.6) fundScore += 2; else if (deNum <= 1.2) fundScore += 1; }
+      const fundVerdict = fundMax ? (fundScore / fundMax >= 0.7 ? 'Strong Quality' : (fundScore / fundMax >= 0.4 ? 'Average Quality' : 'Weak / Stretched')) : 'Use Screener.in';
+
+      const cutoffMs = Date.now() - (30 * 24 * 60 * 60 * 1000);
+      const parseTargetNum = (txt) => {
+        const m = String(txt || '').match(/(?:target(?:\s+price)?|tp|target\s+of|raised\s+to|cut\s+to|set\s+at)\s*(?:rs\.?|inr|₹)?\s*([0-9,]{2,7}(?:\.[0-9]{1,2})?)/i);
+        if (!m) return null;
+        const val = parseFloat(m[1].replace(/,/g, ''));
+        return (isNaN(val) || val <= 0) ? null : val;
+      };
+      const parseRating = (txt) => {
+        const t = String(txt || '').toLowerCase();
+        if (/\b(strong\s+buy|buy|accumulate|outperform|overweight|upgrade)\b/i.test(t)) return 'BUY';
+        if (/\b(strong\s+sell|sell|reduce|underperform|underweight|downgrade)\b/i.test(t)) return 'SELL';
+        if (/\b(hold|neutral|equal[\s-]?weight|market\s+perform)\b/i.test(t)) return 'HOLD';
+        return 'UPDATE';
+      };
+
+      const relatedNews = (state.news || []).filter(n => matchesWatchlist(n, s) && (n.ts || 0) >= cutoffMs).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      const brokerCalls = relatedNews.filter(n => isBrokerTargetHeadline(n.title, n.publisher)).slice(0, 6);
+      const buyCnt = brokerCalls.filter(n => parseRating(n.title) === 'BUY').length;
+      const holdCnt = brokerCalls.filter(n => parseRating(n.title) === 'HOLD').length;
+      const sellCnt = brokerCalls.filter(n => parseRating(n.title) === 'SELL').length;
+
+      let consensusHtml = '';
+      if (fund.targetMean && cmp) {
+        const diffPct = ((fund.targetMean - cmp) / cmp) * 100;
+        const dirLabel = diffPct >= 0 ? `▲ Upside +${diffPct.toFixed(1)}%` : `▼ Downside ${diffPct.toFixed(1)}%`;
+        const dirCol = diffPct >= 0 ? 'var(--success)' : 'var(--danger)';
+        const recCol = /BUY/.test(fund.recKey) ? 'var(--success)' : (/SELL/.test(fund.recKey) ? 'var(--danger)' : 'var(--warn)');
+        consensusHtml = `
+          <div class="ai-grid" style="margin-top:6px;">
+            <div class="ai-stat"><div class="ai-stat-label">Consensus ${fund.analysts ? `(${fund.analysts})` : ''}</div><div class="ai-stat-val" style="color:${recCol};font-size:0.9rem;">${fund.recKey || 'HOLD'}</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">Mean Target</div><div class="ai-stat-val">₹${fund.targetMean.toFixed(1)}</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">Upside / Downside</div><div class="ai-stat-val" style="color:${dirCol};font-size:0.86rem;">${dirLabel}</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">High / Low Target</div><div class="ai-stat-val" style="font-size:0.82rem;">₹${fund.targetHigh ? fund.targetHigh.toFixed(0) : '-'} / ₹${fund.targetLow ? fund.targetLow.toFixed(0) : '-'}</div></div>
+          </div>`;
+      }
+
+      const brokerCallsHtml = brokerCalls.length
+        ? brokerCalls.map(n => {
+            const rating = parseRating(n.title);
+            const tPrice = parseTargetNum(n.title);
+            const badgeCls = rating === 'BUY' ? 'b-success' : (rating === 'SELL' ? 'b-danger' : 'b-warn');
+            let targetBadge = '';
+            if (tPrice && cmp) {
+              const up = ((tPrice - cmp) / cmp) * 100;
+              targetBadge = `<span class="badge ${up >= 0 ? 'b-success' : 'b-danger'}">Target ₹${tPrice} (${up >= 0 ? '+' : ''}${up.toFixed(1)}%)</span>`;
+            } else if (tPrice) {
+              targetBadge = `<span class="badge b-primary">Target ₹${tPrice}</span>`;
+            }
+            return `<div class="notif-row">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                <span class="badge ${badgeCls}">${rating}</span>
+                ${targetBadge}
+                <small style="color:var(--muted);margin-left:auto;">${n.dateKey || ''}</small>
+              </div>
+              <a href="${n.link || '#'}" target="_blank" rel="noopener noreferrer">${n.title}</a>
+              <small style="color:var(--muted);">${n.publisher || n.source || ''}</small>
+            </div>`;
+          }).join('')
+        : `<div style="font-size:0.79rem;color:var(--muted);padding:6px 0;">Pichle 30 dino me koi fresh broker call headline saved nahi hai — <strong>Ask Gemini AI</strong> ya <strong>Trendlyne Targets</strong> check karein.</div>`;
+
+      const dmaBias = (sma20 && sma50) ? (sma20 > sma50 ? 'Golden Bias (20D > 50D)' : 'Bearish Bias (20D < 50D)') : 'N/A';
+      const trendNote = (cmp && sma20) ? (cmp > sma20 ? 'Bullish (>20 DMA)' : 'Weak (<20 DMA)') : 'Monitor';
+
+      bodyEl.innerHTML = `
+        <div class="ai-grid">
+          <div class="ai-stat"><div class="ai-stat-label">Technical Score</div><div class="ai-stat-val" style="color:#818cf8;font-size:0.9rem;">${techScore}/${techMax || 10} • ${techVerdict}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">Fundamental Score</div><div class="ai-stat-val" style="color:#34d399;font-size:0.9rem;">${fundScore}/${fundMax || 8} • ${fundVerdict}</div></div>
+        </div>
+
+        <div style="font-size:0.82rem;font-weight:800;color:#818cf8;margin:8px 0 4px;">📈 Complete Technical Analysis (${dmaBias})</div>
+        <div class="ai-grid">
+          <div class="ai-stat"><div class="ai-stat-label">CMP (NSE)</div><div class="ai-stat-val">${cmp !== null ? '₹' + cmp.toFixed(2) : 'N/A'}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">Day Change %</div><div class="ai-stat-val" style="color:${(chgPct || 0) >= 0 ? 'var(--success)' : 'var(--danger)'};">${chgPct !== null ? (chgPct >= 0 ? '+' : '') + chgPct.toFixed(2) + '%' : 'N/A'}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">RSI (14)</div><div class="ai-stat-val">${rsiVal !== null ? rsiVal.toFixed(1) + (rsiVal > 70 ? ' OB' : (rsiVal < 30 ? ' OS' : ' Neu')) : 'N/A'}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">MACD Signal</div><div class="ai-stat-val" style="font-size:0.78rem;">${macdInfo ? macdInfo.bias : 'N/A'}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">20 DMA / EMA</div><div class="ai-stat-val" style="font-size:0.78rem;">${sma20 ? '₹' + sma20.toFixed(1) : '-'} / ${ema20 ? '₹' + ema20.toFixed(1) : '-'}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">50 DMA / 200 DMA</div><div class="ai-stat-val" style="font-size:0.78rem;">${sma50 ? '₹' + sma50.toFixed(1) : '-'} / ${sma200 ? '₹' + sma200.toFixed(1) : '-'}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">52W High / Low</div><div class="ai-stat-val" style="font-size:0.78rem;">${high52 ? '₹' + high52.toFixed(1) : '-'} / ${low52 ? '₹' + low52.toFixed(1) : '-'}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">3M Support / Resist</div><div class="ai-stat-val" style="font-size:0.78rem;">${support3m ? '₹' + support3m.toFixed(1) : '-'} / ${resist3m ? '₹' + resist3m.toFixed(1) : '-'}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">ATR (14D) / Vol Ratio</div><div class="ai-stat-val" style="font-size:0.78rem;">${atrPct ? atrPct.toFixed(2) + '%' : '-'} / ${volRatio ? volRatio.toFixed(2) + 'x' : '-'} (${trendNote})</div></div>
+        </div>
+
+        <div style="font-size:0.82rem;font-weight:800;color:#34d399;margin:10px 0 4px;">🏢 Complete Fundamental Analysis (${fundSource})</div>
+        <div class="ai-grid">
+          <div class="ai-stat"><div class="ai-stat-label">Market Cap</div><div class="ai-stat-val" style="font-size:0.85rem;">${fund.mcap}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">P/E Ratio</div><div class="ai-stat-val">${fund.pe}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">P/B Ratio</div><div class="ai-stat-val">${fund.pb}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">Book Value</div><div class="ai-stat-val" style="font-size:0.85rem;">${fund.bookVal}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">EPS (TTM)</div><div class="ai-stat-val">${fund.eps}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">ROE</div><div class="ai-stat-val">${fund.roe}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">ROCE</div><div class="ai-stat-val">${fund.roce}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">Debt / Equity</div><div class="ai-stat-val">${fund.de}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">Dividend Yield</div><div class="ai-stat-val">${fund.divYield}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">Promoter Holding</div><div class="ai-stat-val">${fund.promoter}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">Face Value</div><div class="ai-stat-val">${fund.faceVal}</div></div>
+        </div>
+
+        <div class="card" style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.45);margin-top:10px;">
+          <div class="row">
+            <strong style="font-size:0.85rem;">🎯 Broker Calls &amp; Targets (Last 30 Days Only)</strong>
+            <span class="badge b-warn">Buy: ${buyCnt} | Hold: ${holdCnt} | Sell: ${sellCnt}</span>
+          </div>
+          ${consensusHtml}
+          <div style="margin-top:6px;">${brokerCallsHtml}</div>
+        </div>
+
+        <div class="card" style="background:rgba(99,102,241,0.12);border:1px solid #6366f1;margin-top:8px;">
+          <strong style="font-size:0.85rem;">🤖 1-Click Latest AI Report (Gemini / Perplexity / ChatGPT)</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <a href="${geminiUrl}" target="_blank" rel="noopener noreferrer"><button class="sm" style="background:linear-gradient(135deg,#2563eb,#7c3aed);">✨ Ask Gemini AI</button></a>
+            <a href="${perplexityUrl}" target="_blank" rel="noopener noreferrer"><button class="sm" style="background:#0ea5e9;">Ask Perplexity AI</button></a>
+            <a href="${chatgptUrl}" target="_blank" rel="noopener noreferrer"><button class="sm" style="background:#10b981;color:#052e16;">Ask ChatGPT</button></a>
+            <button class="sec sm" onclick="copyAiResearchPrompt('${s}', '${encodeURIComponent(aiPrompt)}')">📋 Copy AI Prompt</button>
+          </div>
+        </div>
+
+        <div class="card" style="background:var(--surface-2);margin-top:8px;">
+          <strong style="font-size:0.85rem;">🔗 Direct Verified Fundamentals, Filings &amp; Charts</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <a href="${nseUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">NSE Quote</button></a>
+            <a href="${gfSearchUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Google Finance (NSE)</button></a>
+            <a href="${gfBseUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Google Finance (BSE)</button></a>
+            <a href="${screenerUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Screener.in</button></a>
+            <a href="${tickertapeUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Tickertape</button></a>
+            <a href="${tvUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">TradingView</button></a>
+            <a href="${trendlyneUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Trendlyne Targets</button></a>
+          </div>
+        </div>
+
+        <div style="margin-top:10px;">
+          <strong style="font-size:0.85rem;">📰 Recent News (${s} — Last 30 Days)</strong>
+          ${relatedNews.length
+            ? relatedNews.slice(0, 6).map(n => `<div class="notif-row"><a href="${n.link || '#'}" target="_blank" rel="noopener noreferrer">${n.title}</a><small style="color:var(--muted);">${n.dateKey} • ${n.publisher || n.source}</small></div>`).join('')
+            : `<div style="font-size:0.8rem;color:var(--muted);padding:6px 0;">Pichle 30 dino me koi news saved nahi hai — Watchlist News tab me Refresh karein.</div>`}
+        </div>
+        <div style="font-size:0.72rem;color:var(--muted);margin-top:8px;">
+          *Educational &amp; informational analysis only; verify live filings &amp; consult a SEBI-registered advisor before trading.
+        </div>
+      `;
+    }
+
+    function updateNotifBellBadge() {
+      const el = document.getElementById('notifInboxCount');
+      if (!el) return;
+      const cnt = state.unreadNotifs || 0;
+      el.textContent = cnt > 99 ? '99+' : String(cnt);
+      el.classList.toggle('show', cnt > 0);
+    }
+
+    function pushToNotifInbox(item) {
+      if (!item || !item.title) return;
+      if (typeof isBlockedNonStockItem === 'function' && isBlockedNonStockItem(item.title, item.link || '', item.publisher || '', item.source || '', !!item.watchTag)) return;
+      if (typeof isStrictStockHeadline === 'function' && !isStrictStockHeadline(item.title, item.link || '', item.publisher || '', item.source || '', item.watchTag || '')) return;
+      if (!Array.isArray(state.notifInbox)) state.notifInbox = [];
+      const id = (item.id || item.link || item.title).toLowerCase().slice(0, 180);
+      const ts = item.ts || Date.now();
+      const normalized = {
+        id,
+        title: item.title,
+        link: item.link || '',
+        publisher: item.publisher || item.source || 'Live Feed',
+        source: item.source || item.publisher || 'Live Feed',
+        category: item.category || 'Market News',
+        watchTag: item.watchTag || '',
+        ts,
+        syncedAt: item.syncedAt || ts,
+        dateKey: item.dateKey || getLocalDateKey(ts)
+      };
+      if (Array.isArray(state.news) && !state.news.some(x => (x.id || '').toLowerCase() === id)) {
+        state.news.unshift(normalized);
+      }
+      const exists = state.notifInbox.some(x => (x.id || '').toLowerCase() === id);
+      if (exists) return;
+      state.notifInbox.unshift(normalized);
+      state.notifInbox.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      if (state.notifInbox.length > 1500) state.notifInbox = state.notifInbox.slice(0, 1500);
+      state.unreadNotifs = (state.unreadNotifs || 0) + 1;
+      updateNotifBellBadge();
+    }
+
+    function toggleNotifDrawer(forceState) {
+      const bg = document.getElementById('notifModalBg');
+      const drawer = document.getElementById('notifDrawer');
+      if (!bg) return;
+      const isOpen = typeof forceState === 'boolean' ? forceState : !bg.classList.contains('open');
+      bg.classList.toggle('open', isOpen);
+      bg.style.setProperty('display', isOpen ? 'flex' : 'none', 'important');
+      if (drawer) {
+        drawer.style.setProperty('display', isOpen ? 'block' : 'none', 'important');
+        drawer.style.setProperty('opacity', isOpen ? '1' : '0', 'important');
+        drawer.style.setProperty('visibility', isOpen ? 'visible' : 'hidden', 'important');
+      }
+      if (isOpen) {
+        state.unreadNotifs = 0;
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+        updateNotifBellBadge();
+        renderNotifDrawer();
+        if (drawer) drawer.scrollTop = 0;
+      }
+    }
+
+    function clearNotifInbox() {
+      state.notifClearedAt = Date.now();
+      state.dismissedNotifIds = [];
+      state.notifInbox = [];
+      state.unreadNotifs = 0;
+      window._notifDismissedThisSync = true;
+      save();
+      updateNotifBellBadge();
+      renderNotifDrawer();
+    }
+
+    function renderNotifDrawer() {
+      const box = document.getElementById('notifDrawerList');
+      if (!box) return;
+      // Always pull the latest live feed items first so Bell Notifications mirror Live Feed in real time
+      const clearedAt = Number(state.notifClearedAt || 0);
+      const dismissedSet = new Set(Array.isArray(state.dismissedNotifIds) ? state.dismissedNotifIds : []);
+      const isAllowedNotif = (x) => {
+        if (!x || !(x.title || x.link)) return false;
+        const k = (x.id || x.link || x.title || '').toLowerCase().slice(0, 180);
+        if (!k || dismissedSet.has(k)) return false;
+        const itemStamp = Number(x.syncedAt || x.ts || 0);
+        if (clearedAt > 0 && itemStamp <= clearedAt) return false;
+        return true;
+      };
+      const liveSorted = Array.isArray(state.news)
+        ? state.news.filter(isAllowedNotif).slice().sort((a, b) => ((b.syncedAt || b.ts || 0) - (a.syncedAt || a.ts || 0)) || ((b.ts || 0) - (a.ts || 0)))
+        : [];
+      const inbox = Array.isArray(state.notifInbox) ? state.notifInbox.filter(isAllowedNotif) : [];
+      const seenNotif = new Set();
+      const list = [];
+      for (const it of [...liveSorted, ...inbox]) {
+        const key = (it.id || it.link || it.title || '').toLowerCase().slice(0, 180);
+        if (!key || seenNotif.has(key)) continue;
+        seenNotif.add(key);
+        list.push(it);
+        if (list.length >= 1500) break;
+      }
+      list.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      if (!list.length) {
+        box.innerHTML = `
+          <div style="text-align:center;color:var(--muted);font-size:0.84rem;padding:16px;">
+            Abhi koi live notification nahi hai.<br/>
+            <button class="sm" style="margin-top:10px;" onclick="fetchAllLiveFeeds(true)">🔄 Sync Now</button>
+          </div>`;
+        return;
+      }
+      const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      box.innerHTML = list.map(n => {
+        const dt = new Date(n.ts || Date.now());
+        const dateKeyStr = n.dateKey || (isNaN(dt.getTime()) ? '' : getLocalDateKey(dt.getTime()));
+        const timeStr = isNaN(dt.getTime()) ? '' : dt.toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+        const rawTitle = String(n.title || 'Market Update');
+        const rawPub = String(n.publisher || n.source || 'Live Feed');
+        const cat = String(n.category || 'Market News');
+        const link = String(n.link || '#');
+        return `
+        <div class="notif-row" style="background:#1f2937;border:1px solid #475569;border-radius:10px;margin-bottom:8px;padding:10px;">
+          <div class="row" style="margin-bottom:4px;">
+            <span class="badge ${catBadge(cat)}">${esc(cat)}</span>
+            <span class="news-meta" style="color:#cbd5e1;">${esc(dateKeyStr)}${timeStr ? ' • <strong>' + esc(timeStr) + '</strong>' : ''}</span>
+          </div>
+          <a href="${esc(link)}" target="_blank" rel="noopener noreferrer" style="display:block;margin:4px 0;color:#f8fafc;font-weight:700;text-decoration:none;">${esc(rawTitle)}</a>
+          <div class="row" style="margin-top:6px;">
+            <small style="color:#94a3b8;font-size:0.72rem;">📰 ${esc(rawPub)}</small>
+            <button class="sec sm" onclick="shareNewsToWhatsApp('${encodeURIComponent(rawTitle)}','${encodeURIComponent(cat)}','${encodeURIComponent(rawPub)}','${encodeURIComponent(link)}')">💬 WA</button>
+          </div>
+        </div>`;
+      }).join('');
+    }
+
+    function removeWatchStockByName(sym) {
+      const key = String(sym || '').trim().toUpperCase();
+      const idx = state.watchlist.findIndex(s => String(s || '').trim().toUpperCase() === key);
+      if (idx >= 0) {
+        const _rem = state.watchlist.splice(idx, 1)[0];
+        if (!Array.isArray(state.deletedWatchlist)) state.deletedWatchlist = [];
+        if (!state.deletedWatchlist.includes(key)) state.deletedWatchlist.push(key);
+        if (_rem && Array.isArray(state.tickerStocks)) state.tickerStocks = state.tickerStocks.filter(x => String(x || '').toUpperCase() !== key);
+        state.cloudUpdatedAt = Date.now();
+        if (selectedWatchFilter === sym) selectedWatchFilter = 'ALL';
+        save();
+        if (typeof pushCloudState === 'function') pushCloudState(true);
+        renderActiveTab();
+        showToast({ category: 'Market News', ts: Date.now(), title: `${key} removed permanently from Watchlist.`, publisher: 'Watchlist' });
+      }
+    }
+
+    function showToast(item) {
+      const wrap = document.getElementById('toastWrap');
+      if (!wrap) return;
+      const el = document.createElement('div');
+      el.className = 'toast';
+      el.innerHTML = `
+        <div class="row" style="margin-bottom:4px;">
+          <span class="badge ${catBadge(item.category)}">${item.category}</span>
+          <small style="opacity:0.85;">${item.dateKey || getLocalDateKey(item.ts || Date.now())} • <strong>${new Date(item.ts || Date.now()).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</strong></small>
+        </div>
+        <div style="font-size:0.84rem;font-weight:700;line-height:1.35;">${item.title}</div>
+        ${item.publisher ? `<div style="font-size:0.7rem;color:#c7d2fe;margin-top:4px;">Source: <strong>${item.publisher}</strong></div>` : ''}
+      `;
+      wrap.prepend(el);
+      setTimeout(() => { el.remove(); }, 6500);
+    }
+
+    function sendBrowserNotif(item) {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      try {
+        new Notification(`NSE/BSE • ${item.category}`, {
+          body: `${item.title}${item.publisher ? ' — ' + item.publisher : ''}`,
+          icon: 'icon.svg'
+        });
+      } catch {}
+    }
+
+    function playAlertFeedback(isTest = false) {
+      if (state.vibrate && navigator.vibrate) {
+        try { navigator.vibrate(isTest ? [120, 60, 120] : [200, 80, 200]); } catch {}
+      }
+      if (!state.alertSound || state.alertSound === 'off') return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        const now = ctx.currentTime;
+        if (state.alertSound === 'bell') {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(1046.5, now);
+          osc.frequency.exponentialRampToValueAtTime(523.25, now + 0.45);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+          osc.start(now); osc.stop(now + 0.52);
+        } else if (state.alertSound === 'pulse') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(440, now);
+          osc.frequency.setValueAtTime(660, now + 0.12);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+          osc.start(now); osc.stop(now + 0.3);
+        } else {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(784, now);
+          osc.frequency.setValueAtTime(1046.5, now + 0.12);
+          gain.gain.setValueAtTime(0.18, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.start(now); osc.stop(now + 0.4);
+        }
+      } catch {}
+    }
+
+    function setAlertSound(mode) {
+      state.alertSound = mode;
+      save();
+      playAlertFeedback(true);
+    }
+
+    function setVibrateEnabled(checked) {
+      state.vibrate = !!checked;
+      save();
+      if (state.vibrate && navigator.vibrate) {
+        try { navigator.vibrate(120); } catch {}
+      }
+    }
+
+    function saveWhatsAppNumber(num) {
+      const cleaned = String(num || '').replace(/[^0-9]/g, '');
+      state.whatsappNumber = cleaned;
+      const inp = document.getElementById('waNumberInput');
+      if (inp) inp.value = cleaned;
+      save();
+      showToast({ category: 'Market News', ts: Date.now(), title: cleaned ? `WhatsApp number saved: +${cleaned}` : 'WhatsApp number cleared.', publisher: 'WhatsApp' });
+    }
+
+    function shareNewsToWhatsApp(encTitle, encCat, encPub, encLink) {
+      const title = decodeURIComponent(encTitle || '');
+      const cat = decodeURIComponent(encCat || '');
+      const pub = decodeURIComponent(encPub || '');
+      const link = decodeURIComponent(encLink || '');
+      const msg = `🚨 *NSE/BSE Live Radar* [${cat}]\n${title}\n📰 Source: ${pub}${link ? '\n🔗 ' + link : ''}`;
+      const phone = (state.whatsappNumber || '').replace(/[^0-9]/g, '');
+      const url = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`
+        : `https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function updateAlertPermissionBadge() {
+      const badge = document.getElementById('alertPermStatus');
+      const btn = document.getElementById('notifBtn');
+      if (!('Notification' in window)) {
+        if (badge) badge.textContent = 'In-App Sound/Vibrate Ready';
+        return;
+      }
+      const perm = Notification.permission;
+      if (badge) {
+        badge.textContent = perm === 'granted' ? 'Browser Alerts: ON' : (perm === 'denied' ? 'Blocked in Browser (Sound/Vibrate ON)' : 'Alerts: Click Enable');
+        badge.className = 'badge ' + (perm === 'granted' ? 'b-success' : 'b-warn');
+      }
+      if (btn) btn.textContent = perm === 'granted' ? '🔔 Alerts ON' : '🔔 Enable Alerts';
+    }
+
+    const _bridgeCool = {};
+    async function fetchRssViaJsonBridge(rssUrl) {
+      const parseXmlItems = (xmlText) => {
+        if (!xmlText) return null;
+        if (xmlText.trim().startsWith('{')) {
+          try {
+            const j = JSON.parse(xmlText);
+            if (j && typeof j.contents === 'string') xmlText = j.contents;
+            else if (j && Array.isArray(j.items) && j.items.length) return j.items;
+          } catch {}
+        }
+        if (!xmlText.includes('<item') && !xmlText.includes('<entry')) return null;
+        const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+        const nodes = Array.from(doc.querySelectorAll('item, entry'));
+        if (!nodes.length) return null;
+        return nodes.map(node => {
+          const linkEl = node.querySelector('link');
+          const linkVal = (linkEl?.getAttribute('href') || linkEl?.textContent || '').trim();
+          const pubVal = (node.querySelector('pubDate, updated, published')?.textContent || '').trim();
+          const descVal = (node.querySelector('description, summary, content')?.textContent || '').trim();
+          return {
+            title: (node.querySelector('title')?.textContent || '').trim(),
+            link: linkVal,
+            pubDate: pubVal,
+            description: descVal
+          };
+        }).filter(x => x.title);
+      };
+
+      const fetchT = (url, ms = 8500) => {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), ms);
+        return fetch(url, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(t));
+      };
+
+      const guard = (k, fn) => async () => {
+        const now = Date.now();
+        const c = _bridgeCool[k];
+        if (c && c.until > now) throw new Error('cool:' + k);
+        try {
+          const res = await fn();
+          _bridgeCool[k] = { fail: 0, until: 0 };
+          return res;
+        } catch (e) {
+          const f = (c ? c.fail : 0) + 1;
+          _bridgeCool[k] = { fail: f, until: f >= 3 ? now + 35000 : 0 };
+          throw e;
+        }
+      };
+
+      const attempt = async (salt = 0) => {
+        const bust = `_cb=${Date.now()}_${salt}_${Math.floor(Math.random()*99999)}`;
+        const busted = rssUrl + (rssUrl.includes('?') ? '&' : '?') + bust;
+        const enc = encodeURIComponent(busted);
+        const encRaw = encodeURIComponent(rssUrl);
+
+        const DEFAULT_GAS_PROXY = 'https://script.google.com/macros/s/AKfycbwv3Zb1_KcRerajF_DT6r85p3XIabVX7Fo4MyPT9dpyTXELEIde11VBl8oYte1M_-U/exec';
+        const customGas = (state && state.gasProxyUrl || DEFAULT_GAS_PROXY).trim();
+        if (customGas && customGas.startsWith('http')) {
+          try {
+            const sep = customGas.includes('?') ? '&' : '?';
+            const r = await fetchT(`${customGas}${sep}url=${encRaw}`, 10000);
+            if (r.ok) {
+              const p = parseXmlItems(await r.text());
+              if (p && p.length) return p;
+            }
+          } catch {}
+        }
+
+        const bridges = [
+          guard('direct', async () => {
+            const r = await fetchT(busted, 5500);
+            if (!r.ok) throw new Error(r.status);
+            const p = parseXmlItems(await r.text());
+            if (!p || !p.length) throw new Error('empty');
+            return p;
+          }),
+          guard('codetabs', async () => {
+            const r = await fetchT(`https://api.codetabs.com/v1/proxy?quest=${enc}`, 8500);
+            if (!r.ok) throw new Error(r.status);
+            const p = parseXmlItems(await r.text());
+            if (!p || !p.length) throw new Error('empty');
+            return p;
+          }),
+          guard('corslol', async () => {
+            const r = await fetchT(`https://api.cors.lol/?url=${enc}`, 8500);
+            if (!r.ok) throw new Error(r.status);
+            const p = parseXmlItems(await r.text());
+            if (!p || !p.length) throw new Error('empty');
+            return p;
+          }),
+          guard('ao_raw', async () => {
+            const r = await fetchT(`https://api.allorigins.win/raw?url=${enc}`, 8500);
+            if (!r.ok) throw new Error(r.status);
+            const p = parseXmlItems(await r.text());
+            if (!p || !p.length) throw new Error('empty');
+            return p;
+          }),
+          guard('ao_json', async () => {
+            const r = await fetchT(`https://api.allorigins.win/get?url=${enc}`, 8500);
+            if (!r.ok) throw new Error(r.status);
+            const j = await r.json();
+            const p = parseXmlItems(j && j.contents ? j.contents : '');
+            if (!p || !p.length) throw new Error('empty');
+            return p;
+          }),
+          guard('corsproxy', async () => {
+            const r = await fetchT(`https://corsproxy.io/?url=${enc}`, 8500);
+            if (!r.ok) throw new Error(r.status);
+            const p = parseXmlItems(await r.text());
+            if (!p || !p.length) throw new Error('empty');
+            return p;
+          }),
+          guard('rss2json', async () => {
+            const r = await fetchT(`https://api.rss2json.com/v1/api.json?rss_url=${encRaw}&${bust}`, 8500);
+            if (!r.ok) throw new Error(r.status);
+            const j = await r.json();
+            if (j.status !== 'ok' || !Array.isArray(j.items) || !j.items.length) throw new Error('empty');
+            return j.items;
+          })
+        ];
+
+        return Promise.any(bridges.map(fn => fn()));
+      };
+
+      try {
+        return await attempt(1);
+      } catch {
+        await new Promise(r => setTimeout(r, 300));
+        return attempt(2);
+      }
+    }
+
+    function saveGasProxyUrl() {
+      const inp = document.getElementById('gasProxyInput');
+      const val = (inp && inp.value ? inp.value : '').trim();
+      state.gasProxyUrl = val;
+      save();
+      const st = document.getElementById('gasProxyStatus');
+      if (st) st.textContent = val ? '✅ Active (#1 Priority)' : 'Not set (using free bridges)';
+      showToast({ category: 'Market News', ts: Date.now(), title: val ? 'Google Apps Script Proxy saved! Syncing feeds via your personal proxy.' : 'Google Apps Script Proxy cleared.', publisher: 'System' });
+      if (val) fetchAllLiveFeeds(true);
+    }
+
+    function clearGasProxyUrl() {
+      state.gasProxyUrl = '';
+      const inp = document.getElementById('gasProxyInput');
+      if (inp) inp.value = '';
+      save();
+      const st = document.getElementById('gasProxyStatus');
+      if (st) st.textContent = 'Not set (using free bridges)';
+      showToast({ category: 'Market News', ts: Date.now(), title: 'Proxy URL removed.', publisher: 'System' });
+    }
+
+    function enableBrowserNotifications() {
+      if (!('Notification' in window)) {
+        alert('Is browser me notifications supported nahi hain.');
+        return;
+      }
+      playAlertFeedback(true);
+      Notification.requestPermission().then(perm => {
+        updateAlertPermissionBadge();
+        showToast({ category: 'Order Win', ts: Date.now(), title: perm === 'granted' ? 'Browser Popup Alerts + Sound/Vibrate ON!' : 'In-App Popup + Sound/Vibrate active (Browser permission ' + perm + ').', publisher: 'System' });
+      });
+    }
+
+
+
+    function parsePubDateTs(pubDateStr) {
+      if (!pubDateStr) return Date.now();
+      const parsed = Date.parse(pubDateStr);
+      return isNaN(parsed) ? Date.now() : parsed;
+    }
+
+    async function fetchWatchlistStockNews(sym, silent = false) {
+      const cleanSym = (sym || '').trim().toUpperCase();
+      if (!cleanSym || !navigator.onLine) return 0;
+      const terms = getCompanySearchTerms(cleanSym).map(t => `"${t}"`).join(' OR ');
+      const qExpr = `(${terms}) (stock OR share OR NSE OR BSE OR earnings OR order OR IPO OR dividend OR buyback OR demerger OR merger OR target)`;
+      const queryUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(qExpr)}&hl=en-IN&gl=IN&ceid=IN:en`;
+      let added = 0;
+      try {
+        const items = await fetchRssViaJsonBridge(queryUrl);
+        for (const raw of items) {
+          const link = (raw.link || '').trim();
+          const rawTitle = (raw.title || '').replace(/<[^>]*>/g, '').trim();
+          if (!rawTitle) continue;
+          const desc = (raw.description || '').replace(/<[^>]*>/g, '').trim();
+          const srcInfoPreview = extractSourceDetails(rawTitle, link, `Watchlist: ${cleanSym}`);
+          if (isBlockedNonStockItem(srcInfoPreview.cleanTitle, link, srcInfoPreview.publisher, srcInfoPreview.feedName, true)) continue;
+          if (!matchesStockRelevance(cleanSym, srcInfoPreview.cleanTitle, desc, link)) continue;
+          const id = (link || rawTitle).toLowerCase().slice(0, 180);
+          if (state.seenIds[id]) {
+            const existing = state.news.find(n => n.id === id);
+            if (existing && !existing.watchTag && matchesStockRelevance(cleanSym, existing.title, '', existing.link)) existing.watchTag = cleanSym;
+            continue;
+          }
+          const srcInfo = srcInfoPreview;
+          const ts = parsePubDateTs(raw.pubDate);
+          const category = classifyNews(srcInfo.cleanTitle, desc);
+          const item = {
+            id,
+            title: srcInfo.cleanTitle,
+            link,
+            publisher: srcInfo.publisher,
+            source: srcInfo.feedName,
+            category,
+            watchTag: cleanSym,
+            ts,
+            dateKey: getLocalDateKey(ts)
+          };
+          if (isBlockedNonStockItem(item.title, item.link, item.publisher, item.source, !!item.watchTag) || !isStrictStockHeadline(item.title, item.link, item.publisher, item.source, item.watchTag || '')) continue;
+            state.seenIds[id] = true;
+          state.news.unshift(item);
+          pushToNotifInbox(item);
+          added++;
+          if (!silent) showToast(item);
+        }
+        if (added > 0) save();
+      } catch (err) {
+        console.warn('Watchlist news fetch failed for', cleanSym, err);
+      }
+      return added;
+    }
+
+    async function fetchAllWatchlistNews() {
+      if (!navigator.onLine) {
+        showToast({ category: 'Market News', ts: Date.now(), title: 'Internet OFF hai — Watchlist news sync nahi ho saki.', publisher: 'Offline' });
+        return;
+      }
+      const statusEl = document.getElementById('watchNewsStatus');
+      if (statusEl) statusEl.textContent = 'Syncing news for all watchlist stocks...';
+      let totalAdded = 0;
+      for (const sym of state.watchlist) {
+        totalAdded += await fetchWatchlistStockNews(sym, true);
+      }
+      save();
+      renderActiveTab();
+      const postEl = document.getElementById('watchNewsStatus');
+      if (postEl) postEl.textContent = totalAdded > 0 ? `✅ +${totalAdded} new watchlist update(s) fetched.` : '✅ Watchlist news up to date.';
+    }
+
+    function formatSyncTimestamp(dateObj = new Date()) {
+      return dateObj.toLocaleString('en-IN', {
+        day: '2-digit', month: 'short', year: 'numeric',
+        hour: '2-digit', minute: '2-digit', second: '2-digit',
+        hour12: true
+      });
+    }
+
+    function renderLastSyncBadge(extraSuffix = '') {
+      const el = document.getElementById('lastSyncText');
+      if (!el) return;
+      const val = state.lastSync || formatSyncTimestamp(new Date());
+      if (isSyncing) {
+        el.textContent = `Syncing... • Last: ${val}`;
+      } else {
+        el.textContent = `Last Synchronised: ${val}${extraSuffix}`;
+      }
+    }
+
+    let isSyncing = false;
+    async function fetchAllLiveFeeds(manual = false) {
+      if (isSyncing) return;
+      const soundSel = document.getElementById('alertSoundSel');
+    if (soundSel) soundSel.value = state.alertSound || 'chime';
+    const vibChk = document.getElementById('vibrateChk');
+    if (vibChk) vibChk.checked = !!state.vibrate;
+    if (location.protocol === 'content:' || location.href.startsWith('content://')) {
+      const cw = document.getElementById('contentUriWarn');
+      if (cw) cw.style.display = 'block';
+    }
+    const DEFAULT_GAS_PROXY = 'https://script.google.com/macros/s/AKfycbwv3Zb1_KcRerajF_DT6r85p3XIabVX7Fo4MyPT9dpyTXELEIde11VBl8oYte1M_-U/exec';
+    if (!state.gasProxyUrl) { state.gasProxyUrl = DEFAULT_GAS_PROXY; save(); }
+    const gasInp = document.getElementById('gasProxyInput');
+    if (gasInp) gasInp.value = state.gasProxyUrl || DEFAULT_GAS_PROXY;
+    const gasSt = document.getElementById('gasProxyStatus');
+    if (gasSt) gasSt.textContent = state.gasProxyUrl ? '✅ Active (#1 Priority)' : 'Not set (using free bridges)';
+    const waInp = document.getElementById('waNumberInput');
+    if (waInp) waInp.value = state.whatsappNumber || '';
+    const fChk = document.getElementById('foreignOnlyChk');
+    if (fChk) fChk.checked = !!state.strictForeignBrokerOnly;
+    const tSpd = document.getElementById('tickerSpeedSel');
+    if (tSpd) tSpd.value = String(state.tickerSpeed || 12);
+    const tCol = document.getElementById('tickerColorSel');
+    if (tCol) tCol.value = state.tickerColor || 'dark';
+    applyTickerStyle();
+    updateAlertPermissionBadge();
+    updateNetworkUI();
+    renderLastSyncBadge();
+      if (!navigator.onLine) {
+        if (manual) showToast({ category: 'Market News', ts: Date.now(), title: 'Internet OFF hai — purani saved history dikhayi ja rahi hai.', publisher: 'Offline Cache' });
+        return;
+      }
+
+      isSyncing = true;
+      const batchSyncTs = Date.now();
+      renderLastSyncBadge();
+      const syncDeadline = Date.now() + 10000;
+
+      let addedCount = 0;
+      const newAlerts = [];
+
+      try {
+        // Bounded parallel pool (6 workers) + automatic retry pass for any missed feed
+        const rssResults = new Array(RSS_SOURCES.length);
+        let rssCursor = 0;
+        const buildFallbackRssUrl = (src) => {
+          if (src.fallbackUrl) return src.fallbackUrl;
+          const q = encodeURIComponent((src.name || 'NSE BSE stock market').replace(/[()\/]/g, ' ') + ' NSE BSE India');
+          return `https://news.google.com/rss/search?q=${q}&hl=en-IN&gl=IN&ceid=IN:en`;
+        };
+        const fetchSourceWithTimeout = (src) => Promise.race([
+          fetchRssViaJsonBridge(src.url)
+            .catch(() => fetchRssViaJsonBridge(buildFallbackRssUrl(src)))
+            .then(items => ({ src, items })),
+          new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 15000))
+        ]);
+        async function rssWorker() {
+          while (rssCursor < RSS_SOURCES.length) {
+            const idx = rssCursor++;
+            const src = RSS_SOURCES[idx];
+            try {
+              rssResults[idx] = { status: 'fulfilled', value: await fetchSourceWithTimeout(src) };
+            } catch (e) {
+              rssResults[idx] = { status: 'rejected', reason: e };
+            }
+          }
+        }
+        await Promise.all(Array.from({ length: 4 }, rssWorker));
+
+        // Retry pass for any feed that missed in Pass 1
+        const missedIndices = rssResults
+          .map((res, i) => (!res || res.status !== 'fulfilled') ? i : -1)
+          .filter(i => i >= 0);
+        if (missedIndices.length) {
+          let mCursor = 0;
+          async function retryWorker() {
+            while (mCursor < missedIndices.length) {
+              const idx = missedIndices[mCursor++];
+              const src = RSS_SOURCES[idx];
+              try {
+                const items = await fetchRssViaJsonBridge(buildFallbackRssUrl(src));
+                rssResults[idx] = { status: 'fulfilled', value: { src, items } };
+              } catch {}
+            }
+          }
+          await Promise.all(Array.from({ length: Math.min(4, missedIndices.length) }, retryWorker));
+        }
+
+        window._lastOkSources = rssResults.filter(x => x && x.status === 'fulfilled').length;
+        const _lastOkSources = window._lastOkSources;
+        for (const r of rssResults) {
+          if (!r || r.status !== 'fulfilled') continue;
+          const { src, items } = r.value;
+          for (const raw of (items || [])) {
+            const link = (raw.link || '').trim();
+            const rawTitle = (raw.title || '').replace(/<[^>]*>/g, '').trim();
+            if (!rawTitle) continue;
+            const id = (link || rawTitle).toLowerCase().slice(0, 180);
+            const ts = parsePubDateTs(raw.pubDate);
+            if (state.seenIds[id]) {
+              const ex = state.news.find(n => n.id === id);
+              if (ex && ts > (ex.ts || 0)) {
+                ex.ts = ts;
+                ex.dateKey = getLocalDateKey(ts);
+                addedCount++;
+              }
+              continue;
+            }
+            const srcInfo = extractSourceDetails(rawTitle, link, src.name);
+            const desc = (raw.description || '').replace(/<[^>]*>/g, '').trim();
+            const category = classifyNews(srcInfo.cleanTitle, desc);
+            const item = {
+              id,
+              title: srcInfo.cleanTitle,
+              link,
+              publisher: srcInfo.publisher,
+              source: srcInfo.feedName,
+              category,
+              ts,
+              dateKey: getLocalDateKey(ts)
+            };
+            if (isBlockedNonStockItem(item.title, item.link, item.publisher, item.source, !!item.watchTag) || !isStrictStockHeadline(item.title, item.link, item.publisher, item.source, item.watchTag || '')) continue;
+            state.seenIds[id] = true;
+            state.news.unshift(item);
+            pushToNotifInbox(item);
+            addedCount++;
+            newAlerts.push(item);
+          }
+        }
+
+        // Trigger watchlist quotes & Yahoo Finance live news in parallel
+        fetchLiveTickerPrices().catch(() => {});
+        (async () => {
+          const syms = (state.watchlist || []).slice();
+          for (const sym of syms) {
+            try {
+              const clean = sym.replace(/\s+/g, '');
+              const yfNewsUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(clean + ' NSE BSE India')}&quotesCount=0&newsCount=8`;
+              const pUrl = `https://api.allorigins.win/raw?url=${encodeURIComponent(yfNewsUrl)}`;
+              const r = await fetch(pUrl, { cache: 'no-store' });
+              if (!r.ok) continue;
+              const j = await r.json();
+              const arts = Array.isArray(j && j.news) ? j.news : [];
+              for (const a of arts) {
+                const title = (a.title || '').trim();
+                const link = (a.link || '').trim();
+                if (!title) continue;
+                const id = (link || title).toLowerCase().slice(0, 180);
+                if (state.seenIds[id]) continue;
+                const ts = a.providerPublishTime ? (a.providerPublishTime * 1000) : Date.now();
+                const category = classifyNews(title, '');
+                const item = {
+                  id,
+                  title,
+                  link,
+                  publisher: a.publisher || 'Yahoo Finance',
+                  source: 'Yahoo Live News',
+                  category,
+                  watchTag: sym,
+                  ts,
+                  syncedAt: batchSyncTs,
+                  dateKey: getLocalDateKey(ts)
+                };
+                if (isBlockedNonStockItem(item.title, item.link, item.publisher, item.source, !!item.watchTag) || !isStrictStockHeadline(item.title, item.link, item.publisher, item.source, item.watchTag || '')) continue;
+            state.seenIds[id] = true;
+                state.news.unshift(item);
+                pushToNotifInbox(item);
+                addedCount++;
+              }
+            } catch {}
+          }
+          if (addedCount > 0) { save(); renderActiveTab(); }
+        })().catch(() => {});
+
+        // Fetch watchlist news in parallel if time remains
+        if (state.watchlist.length) {
+          const batchSyms = state.watchlist.slice();
+          const wlQuery = `https://news.google.com/rss/search?q=(${batchSyms.map(s => encodeURIComponent(s)).join('+OR+')})+(NSE+OR+BSE+OR+order+OR+target+OR+buy+OR+sell+OR+results)+when:2d&hl=en-IN&gl=IN&ceid=IN:en`;
+          try {
+            const wlItems = await Promise.race([
+              fetchRssViaJsonBridge(wlQuery),
+              new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 5000))
+            ]);
+            for (const raw of (wlItems || [])) {
+              const link = (raw.link || '').trim();
+              const rawTitle = (raw.title || '').replace(/<[^>]*>/g, '').trim();
+              if (!rawTitle) continue;
+              const id = (link || rawTitle).toLowerCase().slice(0, 180);
+              const ts = parsePubDateTs(raw.pubDate);
+              if (state.seenIds[id]) {
+                const ex = state.news.find(n => n.id === id);
+                if (ex && ts > (ex.ts || 0)) { ex.ts = ts; ex.dateKey = getLocalDateKey(ts); ex.syncedAt = batchSyncTs; addedCount++; }
+                continue;
+              }
+              const srcInfo = extractSourceDetails(rawTitle, link, 'Watchlist Live');
+              const desc = (raw.description || '').replace(/<[^>]*>/g, '').trim();
+              const category = classifyNews(srcInfo.cleanTitle, desc);
+              const item = { id, title: srcInfo.cleanTitle, link, publisher: srcInfo.publisher, source: srcInfo.feedName, category, ts, syncedAt: batchSyncTs, dateKey: getLocalDateKey(ts) };
+              if (isBlockedNonStockItem(item.title, item.link, item.publisher, item.source, !!item.watchTag) || !isStrictStockHeadline(item.title, item.link, item.publisher, item.source, item.watchTag || '')) continue;
+            state.seenIds[id] = true;
+              state.news.unshift(item);
+              pushToNotifInbox(item);
+              addedCount++;
+              newAlerts.push(item);
+            }
+          } catch {}
+        }
+
+                newAlerts
+          .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+          .slice(0, 3)
+          .forEach(it => {
+            showToast(it);
+            playAlertFeedback(false);
+            if (matchesWatchlist(it) || it.category === 'Order Win' || it.category === 'ESOP / Allotment' || it.category === 'Broker Target / Call') {
+              sendBrowserNotif(it);
+            }
+          });
+
+        renderActiveTab();
+      } finally {
+        isSyncing = false;
+        state.lastSync = formatSyncTimestamp(new Date());
+        if (addedCount > 0) state.lastSyncTs = batchSyncTs;
+        save();
+        const okCount = (typeof _lastOkSources === 'number') ? _lastOkSources : 0;
+        const diagEl = document.getElementById('feedDiagText');
+        if (diagEl) {
+          diagEl.textContent = okCount > 0
+            ? `Feeds: ${okCount}/${RSS_SOURCES.length} Live OK`
+            : `Feeds: Proxy Blocked/Offline (Check VPN/DNS)`;
+        }
+        renderLastSyncBadge(addedCount ? ` (+${addedCount} new • ${okCount} feeds OK)` : ` (${okCount} feeds OK)`);
+      }
+    }
+
+    let selectedHistoryDate = getLocalDateKey(Date.now());
+    let isFetchingDate = false;
+    async function fetchNewsForSpecificDate(dateStr) {
+      if (!dateStr || !navigator.onLine || isFetchingDate) return;
+      isFetchingDate = true;
+      const statusEl = document.getElementById('histDateStatus');
+      if (statusEl) statusEl.textContent = `Fetching NSE/BSE news for ${dateStr}...`;
+
+      const dObj = new Date(dateStr + 'T00:00:00');
+      const nextDayObj = new Date(dObj.getTime() + 86400000);
+      const nextDayStr = getLocalDateKey(nextDayObj.getTime());
+      const queryUrl = `https://news.google.com/rss/search?q=(NSE+OR+BSE+OR+shares+OR+dividend+OR+order+OR+split+OR+target)+after:${dateStr}+before:${nextDayStr}&hl=en-IN&gl=IN&ceid=IN:en`;
+
+      let added = 0;
+      try {
+        const items = await fetchRssViaJsonBridge(queryUrl);
+        for (const raw of items) {
+          const link = (raw.link || '').trim();
+          const rawTitle = (raw.title || '').replace(/<[^>]*>/g, '').trim();
+          if (!rawTitle) continue;
+          const id = (link || rawTitle).toLowerCase().slice(0, 180);
+          if (state.seenIds[id]) continue;
+
+          const srcInfo = extractSourceDetails(rawTitle, link, `Archive (${dateStr})`);
+          const ts = parsePubDateTs(raw.pubDate);
+          const desc = (raw.description || '').replace(/<[^>]*>/g, '').trim();
+          const category = classifyNews(srcInfo.cleanTitle, desc);
+
+          const item = {
+            id,
+            title: srcInfo.cleanTitle,
+            link,
+            publisher: srcInfo.publisher,
+            source: srcInfo.feedName,
+            category,
+            ts,
+            dateKey: getLocalDateKey(ts)
+          };
+          state.seenIds[id] = true;
+          state.news.push(item);
+          added++;
+        }
+        save();
+      } catch (err) {
+        console.warn('Date fetch failed:', err);
+      }
+      isFetchingDate = false;
+      renderHistoryTab();
+      const postStatus = document.getElementById('histDateStatus');
+      if (postStatus) {
+        postStatus.textContent = added > 0
+          ? `✅ Found & saved ${added} update(s) for ${dateStr}.`
+          : `Showing saved updates for ${dateStr}.`;
+      }
+    }
+
+    function updateNetworkUI() {
+      const online = navigator.onLine;
+      const dot = document.getElementById('liveDot');
+      const banner = document.getElementById('netBanner');
+      const txt = document.getElementById('netStatusText');
+      if (online) {
+        dot.classList.remove('offline');
+        banner.className = 'net-banner net-online';
+        txt.textContent = '🟢 Internet ON — Real-time auto-sync active on Chrome';
+      } else {
+        dot.classList.add('offline');
+        banner.className = 'net-banner net-offline';
+        txt.textContent = '🔴 Offline — Saved history available; auto-syncs when internet turns ON';
+      }
+    }
+
+    function updateStats() {
+      document.getElementById('statTotal').textContent = state.news.length;
+      document.getElementById('statCorp').textContent = state.news.filter(n => ['Order Win','ESOP / Allotment','Rights Issue','Buyback','Dividend','Stock Split / Bonus','Reverse Split / Consolidation','Capital Reduction','Demerger / M&A','Delisting / Open Offer','Warrants / Preferential'].includes(n.category)).length;
+      document.getElementById('statBroker').textContent = state.news.filter(n => n.category === 'Broker Target / Call').length;
+      document.getElementById('statWatch').textContent = state.watchlist.length;
+    }
+
+    const FOREIGN_BROKERS_RE = /(jefferies|morgan stanley|goldman sachs|citigroup|citi\b|ubs\b|nomura|bank of america|bofa|jpmorgan|jp morgan|hsbc|macquarie|clsa|bernstein|fii|foreign broker|foreign institutional|dii|domestic institutional|motilal oswal|hdfc securities|icici direct|kotak securities|sbi securities|axis securities|nuvama|mutual fund|amc)/i;
+    const NSE_BSE_RE = /(\bnse\b|\bbse\b|nifty|sensex|indian stock|listed)/i;
+
+    function isNseBseOrForeignBrokerItem(n) {
+      if (!state.strictForeignBrokerOnly) return true;
+      const hay = ((n.title || '') + ' ' + (n.publisher || '') + ' ' + (n.source || '') + ' ' + (n.link || '')).toLowerCase();
+      return FOREIGN_BROKERS_RE.test(hay) || NSE_BSE_RE.test(hay) || !!n.watchTag ||
+        hay.includes('groww') || hay.includes('economictimes') || hay.includes('livemint') ||
+        hay.includes('financialexpress') || hay.includes('business-standard') || hay.includes('yahoo') ||
+        hay.includes('reddit') || hay.includes('cnbc') || hay.includes('ndtv') || hay.includes('moneycontrol') ||
+        hay.includes('indiatv') || hay.includes('market') || hay.includes('stock');
+    }
+
+    function setStrictForeignBrokerOnly(checked) {
+      state.strictForeignBrokerOnly = !!checked;
+      save();
+      renderActiveTab();
+    }
+
+    function getFilteredNews(baseList) {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const cat = document.getElementById('catFilter').value;
+      return baseList
+        .filter(n => {
+          if (!isNseBseOrForeignBrokerItem(n)) return false;
+          if (cat !== 'ALL' && n.category !== cat) return false;
+          if (q && !(
+            (n.title || '').toLowerCase().includes(q) ||
+            (n.publisher || '').toLowerCase().includes(q) ||
+            (n.source || '').toLowerCase().includes(q) ||
+            (n.category || '').toLowerCase().includes(q)
+          )) return false;
+          return true;
+        })
+        .slice()
+        .sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    }
+
+    function renderNewsCards(items) {
+      if (!items.length) {
+        return `<div class="card" style="text-align:center;color:var(--muted);">No matching news found. Internet ON hote hi <strong>Sync Now</strong> ya date picker se fetch karein.</div>`;
+      }
+      return items
+        .slice()
+        .sort((a, b) => (b.ts || 0) - (a.ts || 0))
+        .map(n => {
+          const info = n.publisher
+            ? { cleanTitle: n.title, publisher: n.publisher, feedName: n.source || '' }
+            : extractSourceDetails(n.title, n.link, n.source || 'News Feed');
+          return `
+        <div class="news-item">
+          <div class="row">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <span class="badge ${catBadge(n.category)}">${n.category}</span>
+              ${FOREIGN_BROKERS_RE.test(((n.title||'')+' '+(n.publisher||'')+' '+(n.source||'')).toLowerCase()) ? '<span class="badge b-warn">🌍 FII / DII / Broker</span>' : ''}
+              ${matchesWatchlist(n) ? '<span class="badge b-danger">⭐ Watchlist</span>' : ''}
+            </div>
+            <span class="news-meta">${n.dateKey} • <strong>${new Date(n.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</strong></span>
+          </div>
+          <a class="news-title" href="${n.link || '#'}" target="_blank" rel="noopener noreferrer">${info.cleanTitle}</a>
+          <div class="news-meta">
+            <span>📰 Source: <a class="source-link" href="${n.link || '#'}" target="_blank" rel="noopener noreferrer">${info.publisher}</a></span>
+            ${info.feedName && info.feedName !== info.publisher ? `<span>• Feed: ${info.feedName}</span>` : ''}
+          </div>
+          <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">
+            <button class="sec sm" onclick="shareNewsToWhatsApp('${encodeURIComponent(info.cleanTitle)}', '${encodeURIComponent(n.category)}', '${encodeURIComponent(info.publisher)}', '${encodeURIComponent(n.link || '')}')">💬 Send to WhatsApp</button>
+          </div>
+        </div>`;
+        }).join('');
+    }
+
+    const ALL_TABS = ['live','orders','buyback','esop','dividend','split','demerger','rights','broker','legal','tv','rumors','deals','watchlist','watchnews','history'];
+    let currentTab = 'live';
+    function switchTab(t) {
+      currentTab = t;
+      ALL_TABS.forEach(k => {
+        document.getElementById('panel-'+k).style.display = (k === t) ? 'block' : 'none';
+        document.getElementById('tab-'+k).classList.toggle('active', k === t);
+      });
+      renderActiveTab();
+    }
+
+    function isSocialOrBrokerItem(n) {
+      const hay = ((n.publisher || '') + ' ' + (n.source || '') + ' ' + (n.title || '') + ' ' + (n.link || '')).toLowerCase();
+      return n.category === 'Broker Target / Call' || hay.includes('t.me') || hay.includes('telegram') || hay.includes('x.com') || hay.includes('twitter') || hay.includes('threads.net') || hay.includes('buying_stocks_today') || hay.includes('invest_in_right_share');
+    }
+
+    const RUMORS_RE = /(rumor|rumours|buzz|buzzing|report says|in talks|eyeing|likely to|mulls|considering|stake sale|block deal|bulk deal|whisper|speculation)/i;
+    const DEALS_RE = /(bulk deal|block deal|bought stake|acquires stake|stake purchase|mutual fund buys|fii buys|dii buys|promoter buys)/i;
+    function isDealsItem(n) {
+      const hay = ((n.title || '') + ' ' + (n.source || '') + ' ' + (n.category || '')).toLowerCase();
+      return n.category === 'Bulk / Block Deals' || DEALS_RE.test(hay);
+    }
+
+    function isRumorItem(n) {
+      const hay = ((n.title || '') + ' ' + (n.source || '') + ' ' + (n.category || '')).toLowerCase();
+      return n.category === 'Rumors / Buzz' || RUMORS_RE.test(hay);
+    }
+
+    function isTvChannelItem(n) {
+      const hay = ((n.publisher || '') + ' ' + (n.source || '') + ' ' + (n.link || '')).toLowerCase();
+      return hay.includes('cnbc') || hay.includes('ndtv');
+    }
+
+    function renderActiveTab() {
+      if (currentTab === 'live') {
+        document.getElementById('panel-live').innerHTML = renderNewsCards(getFilteredNews(state.news));
+      } else if (currentTab === 'orders') {
+        document.getElementById('panel-orders').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(n => n.category === 'Order Win')));
+      } else if (currentTab === 'buyback') {
+        document.getElementById('panel-buyback').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(n => n.category === 'Buyback')));
+      } else if (currentTab === 'esop') {
+        document.getElementById('panel-esop').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(n => n.category === 'ESOP / Allotment')));
+      } else if (currentTab === 'dividend') {
+        document.getElementById('panel-dividend').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(n => n.category === 'Dividend')));
+      } else if (currentTab === 'split') {
+        document.getElementById('panel-split').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(n => n.category === 'Stock Split / Bonus' || n.category === 'Reverse Split / Consolidation')));
+      } else if (currentTab === 'demerger') {
+        document.getElementById('panel-demerger').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(n => n.category === 'Demerger / M&A')));
+      } else if (currentTab === 'rights') {
+        document.getElementById('panel-rights').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(n => n.category === 'Rights Issue')));
+      } else if (currentTab === 'broker') {
+        document.getElementById('panel-broker').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(isSocialOrBrokerItem)));
+      } else if (currentTab === 'legal') {
+        document.getElementById('panel-legal').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(n => n.category === 'Legal / Case / GST')));
+      } else if (currentTab === 'tv') {
+        document.getElementById('panel-tv').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(isTvChannelItem)));
+      } else if (currentTab === 'rumors') {
+        document.getElementById('panel-rumors').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(isRumorItem)));
+      } else if (currentTab === 'deals') {
+        document.getElementById('panel-deals').innerHTML = renderNewsCards(getFilteredNews(state.news.filter(isDealsItem)));
+      } else if (currentTab === 'watchlist') {
+        renderWatchlistTab();
+      } else if (currentTab === 'watchnews') {
+        renderWatchNewsTab();
+      } else if (currentTab === 'history') {
+        renderHistoryTab();
+      }
+    }
+
+    let selectedWatchFilter = 'ALL';
+    function setWatchFilter(sym) {
+      selectedWatchFilter = sym;
+      renderWatchNewsTab();
+      if (sym !== 'ALL' && navigator.onLine) {
+        fetchWatchlistStockNews(sym, true).then(() => {
+          if (currentTab === 'watchnews') renderWatchNewsTab();
+        });
+      }
+    }
+
+    function renderWatchNewsTab() {
+      const panel = document.getElementById('panel-watchnews');
+      if (!panel) return;
+      if (selectedWatchFilter !== 'ALL' && !state.watchlist.includes(selectedWatchFilter)) {
+        selectedWatchFilter = 'ALL';
+      }
+      const baseList = selectedWatchFilter === 'ALL'
+        ? state.news.filter(n => matchesWatchlist(n))
+        : state.news.filter(n => matchesWatchlist(n, selectedWatchFilter));
+      const list = getFilteredNews(baseList);
+
+      const pillsHtml = `
+        <div class="card">
+          <div class="row" style="margin-bottom:8px;">
+            <div>
+              <h3 style="margin:0;">📌 Watchlist Stocks & Live News</h3>
+              <p style="font-size:0.76rem;color:var(--muted);margin:2px 0 0;">Aapke add kiye hue sabhi stocks yahan show ho rahe hain. Kisi stock par click karke uski specific news dekhein.</p>
+            </div>
+            <button class="sm" onclick="fetchAllWatchlistNews()">🔄 Refresh Watchlist News</button>
+          </div>
+          <div id="watchNewsStatus" style="font-size:0.75rem;color:var(--success);margin-bottom:6px;"></div>
+          <div class="chip-list">
+            <button class="sm ${selectedWatchFilter === 'ALL' ? '' : 'sec'}" onclick="setWatchFilter('ALL')">All Watchlist (${state.watchlist.length})</button>
+            ${state.watchlist.map(s => `
+              <span class="chip" style="padding:3px 6px 3px 10px;">
+                <span style="cursor:pointer;font-weight:${selectedWatchFilter === s ? '800' : '600'};color:${selectedWatchFilter === s ? '#818cf8' : 'var(--text)'};" onclick="setWatchFilter('${s.replace(/'/g, "\\'")}')">${s}</span>
+                <button class="wl-del-btn" onclick="removeWatchStockByName('${s.replace(/'/g, "\\'")}')" title="Delete ${s} from Watchlist">×</button>
+              </span>
+            `).join('')}
+          </div>
+        </div>
+      `;
+
+      panel.innerHTML = pillsHtml + (list.length
+        ? renderNewsCards(list)
+        : `<div class="card" style="text-align:center;color:var(--muted);">No saved news for <strong>${selectedWatchFilter}</strong> yet. Internet ON karke <strong>Refresh Watchlist News</strong> par click karein.</div>`);
+    }
+
+    function renderWatchlistTab() {
+      document.getElementById('panel-watchlist').innerHTML = `
+        <div class="card">
+          <h3 style="margin:0 0 8px;">⭐ Unlimited Watchlist (Auto-Suggest)</h3>
+          <p style="font-size:0.78rem;color:var(--muted);margin:0 0 10px;">Stock ka naam ya symbol type karein — neeche suggestion list aayegi, click karte hi add ho jayega.</p>
+          <div class="row" style="margin-bottom:10px;align-items:flex-start;">
+            <div class="suggest-wrap">
+              <input type="text" id="newStockInput" autocomplete="off" placeholder="Type stock name or symbol (e.g. VEDL, TATA, BEL, KAYNES)..." oninput="renderStockSuggestions(this.value)" onfocus="renderStockSuggestions(this.value)" onkeydown="if(event.key==='Enter') addWatchStock();" />
+              <div class="suggest-list" id="stockSuggestList"></div>
+            </div>
+            <button onclick="addWatchStock()">+ Add Stock</button>
+          </div>
+          <div style="margin:8px 0;">
+            <input type="text" id="wlFilterInput" placeholder="🔎 Filter your saved watchlist stocks..." style="width:100%;" oninput="filterWatchlistChips(this.value)" />
+          </div>
+          <div class="chip-list" id="wlChipList">
+            ${state.watchlist.map((s, i) => `
+              <span class="chip">
+                <span>${s}</span>
+                <button class="ai-btn" onclick="openAiStockModal('${s.replace(/'/g, "\\'")}')" title="AI Deep-Dive Analysis for ${s}">✨ AI</button>
+                <button class="pin-btn ${Array.isArray(state.tickerStocks) && state.tickerStocks.includes(s) ? 'pinned' : ''}" onclick="toggleTickerStock('${s.replace(/'/g, "\\'")}')" title="Pin/Unpin ${s} on Running Ticker Banner">${Array.isArray(state.tickerStocks) && state.tickerStocks.includes(s) ? '📌 Pinned' : '📌 Pin'}</button>
+                <button class="wl-del-btn" onclick="removeWatchStock(${i})" title="Delete ${s} from Watchlist">×</button>
+              </span>
+            `).join('') || '<span style="color:var(--muted);font-size:0.84rem;">No stocks in watchlist yet.</span>'}
+          </div>
+        </div>`;
+    }
+
+    let _liveSuggestTimer = null;
+    function renderStockSuggestions(query) {
+      const box = document.getElementById('stockSuggestList');
+      if (!box) return;
+      const rawQ = (query || '').trim();
+      const q = rawQ.toUpperCase();
+      if (!q) {
+        box.classList.remove('open');
+        box.innerHTML = '';
+        return;
+      }
+
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const localMatches = STOCK_DIRECTORY.filter(s => {
+        const symU = s.sym.toUpperCase();
+        const nameU = s.name.toUpperCase();
+        return tokens.every(t => symU.includes(t) || nameU.includes(t));
+      }).slice(0, 12);
+
+      const renderList = (items, loadingLive = false) => {
+        const seen = new Set();
+        const unique = [];
+        for (const m of items) {
+          const k = String(m.sym || '').toUpperCase().trim();
+          if (!k || seen.has(k)) continue;
+          seen.add(k);
+          unique.push(m);
+        }
+        let htmlOut = unique.map(m => `
+          <div class="suggest-item" onclick="selectStockSuggestion('${String(m.sym).replace(/'/g, "\\'")}')">
+            <div>
+              <div class="suggest-sym">${m.sym}</div>
+              <div class="suggest-name">${m.name || ''}</div>
+            </div>
+            <span class="badge b-primary">+ Add</span>
+          </div>
+        `).join('');
+
+        if (!seen.has(q)) {
+          htmlOut += `
+            <div class="suggest-item" onclick="selectStockSuggestion('${q.replace(/'/g, "\\'")}')">
+              <div>
+                <div class="suggest-sym">${q}</div>
+                <div class="suggest-name">Add custom stock to Watchlist &amp; fetch live news</div>
+              </div>
+              <span class="badge b-success">+ Add "${q}"</span>
+            </div>`;
+        }
+        if (loadingLive) {
+          htmlOut += `<div style="padding:7px 12px;font-size:0.74rem;color:var(--muted);">🔍 Searching all NSE/BSE stocks online...</div>`;
+        }
+        box.innerHTML = htmlOut;
+        box.classList.add('open');
+      };
+
+      renderList(localMatches, navigator.onLine);
+
+      if (_liveSuggestTimer) clearTimeout(_liveSuggestTimer);
+      if (navigator.onLine && rawQ.length >= 2) {
+        _liveSuggestTimer = setTimeout(async () => {
+          const yfUrl = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(rawQ)}&quotesCount=15&newsCount=0`;
+          const eps = [
+            `https://api.allorigins.win/raw?url=${encodeURIComponent(yfUrl)}`,
+            `https://corsproxy.io/?${encodeURIComponent(yfUrl)}`,
+            `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(yfUrl)}`,
+            `https://api.cors.lol/?url=${encodeURIComponent(yfUrl)}`
+          ];
+          try {
+            const data = await Promise.any(eps.map(async (ep) => {
+              const ctrl = new AbortController();
+              const t = setTimeout(() => ctrl.abort(), 5000);
+              const res = await fetch(ep, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(t));
+              if (!res.ok) throw new Error('HTTP ' + res.status);
+              return res.json();
+            }));
+            const quotes = (data.quotes || [])
+              .filter(it => it.symbol && (
+                it.symbol.endsWith('.NS') ||
+                it.symbol.endsWith('.BO') ||
+                (it.exchange || '').includes('NSI') ||
+                (it.exchange || '').includes('BSE') ||
+                (it.quoteType === 'EQUITY' && /india/i.test(it.country || ''))
+              ))
+              .map(it => ({
+                sym: it.symbol.replace(/\.(NS|BO)$/i, '').toUpperCase(),
+                name: `${it.shortname || it.longname || it.symbol} (${it.symbol.endsWith('.BO') ? 'BSE' : 'NSE'})`
+              }));
+            const curInp = document.getElementById('newStockInput');
+            if (curInp && curInp.value.trim().toUpperCase() === q) {
+              renderList([...localMatches, ...quotes], false);
+            }
+          } catch {
+            const curInp = document.getElementById('newStockInput');
+            if (curInp && curInp.value.trim().toUpperCase() === q) {
+              renderList(localMatches, false);
+            }
+          }
+        }, 280);
+      }
+    }
+
+    function selectStockSuggestion(sym) {
+      const val = (sym || '').trim().toUpperCase();
+      if (val && !state.watchlist.includes(val)) {
+        state.watchlist.push(val);
+        state.deletedWatchlist = (state.deletedWatchlist || []).filter(x => String(x || '').trim().toUpperCase() !== val);
+        state.cloudUpdatedAt = Date.now();
+        state.hiddenTickerStocks = (state.hiddenTickerStocks || []).filter(x => String(x).toUpperCase() !== val);
+        if (!Array.isArray(state.tickerStocks)) state.tickerStocks = [];
+        if (!state.tickerStocks.includes(val)) state.tickerStocks.push(val);
+        save();
+        fetchLiveTickerPrices();
+        showToast({ category: 'Market News', ts: Date.now(), title: `${val} added to Watchlist & Ticker! Fetching live news...`, publisher: 'Watchlist' });
+        fetchWatchlistStockNews(val, true).then(added => {
+          if (currentTab === 'watchnews' || currentTab === 'live') renderActiveTab();
+          if (added > 0) showToast({ category: 'Order Win', ts: Date.now(), title: `Found ${added} latest update(s) for ${val}!`, publisher: 'Watchlist' });
+        });
+      }
+      renderWatchlistTab();
+      const inp = document.getElementById('newStockInput');
+      if (inp) inp.focus();
+    }
+
+    function addWatchStock() {
+      const inp = document.getElementById('newStockInput');
+      if (!inp) return;
+      const val = (inp.value || '').trim().toUpperCase();
+      if (!val) return;
+      if (!state.watchlist.includes(val)) {
+        state.watchlist.push(val);
+        state.deletedWatchlist = (state.deletedWatchlist || []).filter(x => String(x || '').trim().toUpperCase() !== val);
+        state.cloudUpdatedAt = Date.now();
+        state.hiddenTickerStocks = (state.hiddenTickerStocks || []).filter(x => String(x).toUpperCase() !== val);
+        if (!Array.isArray(state.tickerStocks)) state.tickerStocks = [];
+        if (!state.tickerStocks.includes(val)) state.tickerStocks.push(val);
+        save();
+        fetchLiveTickerPrices();
+        showToast({ category: 'Market News', ts: Date.now(), title: `${val} added to Watchlist & Ticker! Fetching live news...`, publisher: 'Watchlist' });
+        fetchWatchlistStockNews(val, true).then(added => {
+          if (currentTab === 'watchnews' || currentTab === 'live') renderActiveTab();
+          if (added > 0) showToast({ category: 'Order Win', ts: Date.now(), title: `Found ${added} latest update(s) for ${val}!`, publisher: 'Watchlist' });
+        });
+      }
+      inp.value = '';
+      const box = document.getElementById('stockSuggestList');
+      if (box) box.classList.remove('open');
+      renderWatchlistTab();
+    }
+
+        function filterWatchlistChips(q) {
+      const term = String(q || '').trim().toUpperCase();
+      const wrap = document.getElementById('wlChipList');
+      if (!wrap) return;
+      wrap.querySelectorAll('.chip').forEach(chip => {
+        const txt = (chip.textContent || '').toUpperCase();
+        chip.style.display = (!term || txt.includes(term)) ? 'inline-flex' : 'none';
+      });
+    }
+
+    function removeWatchStock(idx) {
+      const _rem = state.watchlist.splice(idx, 1)[0];
+      if (_rem) {
+        const key = String(_rem).trim().toUpperCase();
+        if (!Array.isArray(state.deletedWatchlist)) state.deletedWatchlist = [];
+        if (!state.deletedWatchlist.includes(key)) state.deletedWatchlist.push(key);
+        if (Array.isArray(state.tickerStocks)) state.tickerStocks = state.tickerStocks.filter(x => String(x || '').toUpperCase() !== key);
+      }
+      state.cloudUpdatedAt = Date.now();
+      save();
+      if (typeof pushCloudState === 'function') pushCloudState(true);
+      renderWatchlistTab();
+    }
+
+    document.addEventListener('click', (e) => {
+      const wrap = document.querySelector('.suggest-wrap');
+      const box = document.getElementById('stockSuggestList');
+      if (wrap && box && !wrap.contains(e.target)) {
+        box.classList.remove('open');
+      }
+      const drawer = document.getElementById('notifDrawer');
+      const bell = document.getElementById('notifBellBtn');
+      if (drawer && drawer.classList.contains('open') && !drawer.contains(e.target) && (!bell || !bell.contains(e.target))) {
+        toggleNotifDrawer(false);
+      }
+    });
+
+    function onHistoryDateChange(val) {
+      selectedHistoryDate = val;
+      renderHistoryTab();
+      if (val) fetchNewsForSpecificDate(val);
+    }
+
+    function clearNewsHistory() {
+      if (!confirm('Kya aap poori News History aur seen cache clear karna chahte hain? (Watchlist aur settings safe rahengi)')) return;
+      state.news = [];
+      state.seenIds = {};
+      state.notifInbox = [];
+      state.unreadNotifs = 0;
+      save();
+      renderActiveTab();
+      renderNotifDrawer();
+      showToast({ category: 'Market News', ts: Date.now(), title: 'News history cleared! Ab Sync Now se fresh news pull kar sakte hain.', publisher: 'System' });
+    }
+
+    function clearHistoryDateFilter() {
+      selectedHistoryDate = '';
+      renderHistoryTab();
+    }
+
+    function renderHistoryTab() {
+      const list = getFilteredNews(state.news);
+      const filteredByDate = selectedHistoryDate
+        ? list.filter(n => n.dateKey === selectedHistoryDate)
+        : list;
+
+      const byDate = {};
+      filteredByDate.forEach(n => {
+        if (!byDate[n.dateKey]) byDate[n.dateKey] = [];
+        byDate[n.dateKey].push(n);
+      });
+      const dates = Object.keys(byDate).sort().reverse();
+
+      const headerHtml = `
+        <div class="card">
+          <div class="row">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <label for="historyDatePicker" style="font-size:0.84rem;font-weight:700;">📅 Select Any Date:</label>
+              <input type="date" id="historyDatePicker" value="${selectedHistoryDate}" onchange="onHistoryDateChange(this.value)" />
+              <button class="sm" onclick="fetchNewsForSpecificDate(document.getElementById('historyDatePicker').value)">🔍 Fetch News</button>
+              <button class="sec sm" onclick="clearHistoryDateFilter()">Show All Dates</button>
+              <button class="danger sm" onclick="clearNewsHistory()">🗑 Clear History</button>
+            </div>
+            <span id="histDateStatus" style="font-size:0.76rem;color:var(--muted);"></span>
+          </div>
+        </div>
+      `;
+
+      if (!dates.length) {
+        document.getElementById('panel-history').innerHTML = headerHtml + `<div class="card" style="text-align:center;color:var(--muted);">No news found for <strong>${selectedHistoryDate || 'selected filter'}</strong>. Internet ON karke <strong>Fetch News</strong> par click karein.</div>`;
+        return;
+      }
+
+      document.getElementById('panel-history').innerHTML = headerHtml + dates.map(d => `
+        <div class="date-header"><span>📅 ${d}</span><span>${byDate[d].length} update(s)</span></div>
+        ${renderNewsCards(byDate[d])}
+      `).join('');
+    }
+
+    function toggleTheme() {
+      state.light = !state.light;
+      document.body.classList.toggle('light', state.light);
+      document.getElementById('themeBtn').textContent = state.light ? '🌙' : '☀️';
+      save();
+    }
+
+    let pollTimer = null;
+    function setPollInterval(ms) {
+      state.pollMs = parseInt(ms, 10) || 60000;
+      save();
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(() => { checkDayRollover(false); pullCloudState(false).catch(() => {}); fetchAllLiveFeeds(false); fetchLiveTickerPrices(); updateTodayCalBadge(); }, state.pollMs);
+    }
+
+    window.addEventListener('online', () => {
+      updateNetworkUI();
+      showToast({ category: 'Order Win', ts: Date.now(), title: 'Internet connected! Syncing latest NSE/BSE news...', publisher: 'System' });
+      fetchAllLiveFeeds(false);
+    });
+    window.addEventListener('offline', updateNetworkUI);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        checkDayRollover(false);
+        updateTodayCalBadge();
+        if (navigator.onLine) {
+          pullCloudState(false).catch(() => {});
+          fetchAllLiveFeeds(false);
+          fetchLiveTickerPrices();
+        }
+      }
+    });
+
+    let _activeAppDayKey = getLocalDateKey(Date.now());
+    function checkDayRollover(triggerSync = true) {
+      const todayKey = getLocalDateKey(Date.now());
+      if (todayKey !== _activeAppDayKey) {
+        _activeAppDayKey = todayKey;
+        // Update Date-Wise tab default date to new day
+        if (typeof selectedHistoryDate !== 'undefined') {
+          selectedHistoryDate = todayKey;
+        }
+        // Refresh Calendar icon badge
+        updateTodayCalBadge();
+        // Reset daily unread counter display gently & prune very old seenIds so memory stays light
+        if (state.seenIds && Object.keys(state.seenIds).length > 1500) {
+          const keepIds = {};
+          (state.news || []).slice(0, 600).forEach(n => { if (n && n.id) keepIds[n.id] = true; });
+          state.seenIds = keepIds;
+        }
+        saveMetaOnly();
+        try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch {}
+        if (triggerSync && navigator.onLine) {
+          fetchAllLiveFeeds(false);
+          fetchLiveTickerPrices();
+        }
+        renderActiveTab();
+      }
+    }
+    // Check for day rollover every 60 seconds
+    setInterval(() => checkDayRollover(true), 60000);
+
+    // Boot
+    if (state.light) { document.body.classList.add('light'); document.getElementById('themeBtn').textContent = '🌙'; }
+    document.getElementById('pollIntervalSel').value = String(state.pollMs);
+    if ('Notification' in window && Notification.permission === 'granted') {
+      document.getElementById('notifBtn').textContent = '🔔 Alerts ON';
+    }
+    updateNetworkUI();
+    updateStats();
+    updateNotifBellBadge();
+    updateTodayCalBadge();
+    const _tSpd = document.getElementById('tickerSpeedSel');
+    if (_tSpd) _tSpd.value = String(state.tickerSpeed || 12);
+    const _tCol = document.getElementById('tickerColorSel');
+    if (_tCol) _tCol.value = state.tickerColor || 'dark';
+    renderTickerBanner();
+    applyTickerStyle();
+    const _tw = document.getElementById('tickerWrap');
+    if (_tw) {
+      _tw.addEventListener('mouseenter', () => { if (window._tickerAnim) window._tickerAnim.pause(); });
+      _tw.addEventListener('mouseleave', () => { if (window._tickerAnim) window._tickerAnim.play(); });
+    }
+    renderActiveTab();
+    checkDayRollover(false);
+    pullCloudState(false).catch(() => {});
+    fetchLiveTickerPrices();
+    fetchAllLiveFeeds(false);
+    setPollInterval(state.pollMs);
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); }).catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
