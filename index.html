@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NSE/BSE Live Radar v75 • Live RSS Multi-Proxy Fix</title>
+  <title>NSE/BSE Live Radar v76 • Live RSS Multi-Proxy Fix</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -373,7 +373,7 @@
   <header>
     <div class="header-inner">
       <div>
-        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v75-fund-proxy-fix</span></h1>
+        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v76-fund-resilient-fix</span></h1>
         <p>Latest-First Announcements, Broker Targets & Verified Original Source Links</p>
       </div>
       <div class="row">
@@ -2023,12 +2023,13 @@
           } catch {}
         }
 
-        // 2. Screener.in HTML (consolidated then standalone)
+        // 2. Screener.in HTML (consolidated then standalone) with flexible tag matching
         for (const path of [`/company/${encodeURIComponent(clean)}/consolidated/`, `/company/${encodeURIComponent(clean)}/`]) {
           try {
             const scrTxt = await fetchViaGasOrProxies(`https://www.screener.in${path}`, 7500);
+            const cleanText = scrTxt.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
             const pick = (lbl) => {
-              const m = scrTxt.match(new RegExp(`class="name">\s*(?:${lbl})\s*</span>[\s\S]*?class="number">([^<]+)</span>`, 'i'));
+              const m = scrTxt.match(new RegExp(`class="name"[^>]*>\s*(?:${lbl})\s*<[\s\S]*?class="number"[^>]*>([^<]+)<`, 'i'));
               return m ? m[1].trim() : null;
             };
             const mcap = pick('Market Cap');
@@ -2038,9 +2039,9 @@
             const roce = pick('ROCE');
             const roe = pick('ROE');
             const fv = pick('Face Value');
-            const prom = scrTxt.match(/Promoters[:\s]*([0-9.]+)%?/i);
-            const debt = scrTxt.match(/Debt to equity[:\s]*([0-9.]+)/i);
-            if (mcap || roce || pe) {
+            const prom = cleanText.match(/Promoters?[:\s]+([0-9.]+)\s*%/i);
+            const debt = cleanText.match(/Debt\s+to\s+equity[:\s]+([0-9.]+)/i);
+            if (mcap || roce || pe || bv || div) {
               if (mcap) fund.mcap = `₹${mcap} Cr`;
               if (pe) fund.pe = pe;
               if (bv) fund.bookVal = `₹${bv}`;
@@ -2081,8 +2082,8 @@
         if (fund.pe === 'N/A' || fund.mcap === 'N/A') {
           try {
             const gfTxt = await fetchViaGasOrProxies(`https://www.google.com/finance/quote/${encodeURIComponent(clean)}:NSE`, 7000);
-            const peM = gfTxt.match(/P\/E ratio<\/div>[\s\S]*?>([0-9.]+)</i);
-            const mcM = gfTxt.match(/Market cap<\/div>[\s\S]*?>₹?([0-9.,]+\s*[TBMKLCr]*)</i);
+            const peM = gfTxt.match(/P\/E ratio[^<]*<[^>]*>\s*([0-9.]+)/i);
+            const mcM = gfTxt.match(/Market cap[^<]*<[^>]*>\s*₹?([0-9.,]+\s*[TBMKLCr]*)/i);
             if (fund.pe === 'N/A' && peM) fund.pe = peM[1];
             if (fund.mcap === 'N/A' && mcM) fund.mcap = mcM[1];
             if (peM || mcM) fundSource = fundSource === 'Live Check' ? 'Google Finance' : fundSource + ' + GF';
@@ -2090,9 +2091,11 @@
         }
       }
 
-      // Compute P/B if CMP & Book Value exist
+      // Compute P/B & EPS if missing
       const bvNum = parseFloat(String(fund.bookVal || '').replace(/[^0-9.]/g, ''));
+      const peVal = parseFloat(String(fund.pe || '').replace(/[^0-9.]/g, ''));
       if (fund.pb === 'N/A' && cmp && !isNaN(bvNum) && bvNum > 0) fund.pb = (cmp / bvNum).toFixed(2);
+      if (fund.eps === 'N/A' && cmp && !isNaN(peVal) && peVal > 0) fund.eps = `₹${(cmp / peVal).toFixed(2)}`;
 
       // Scorecards
       let techScore = 0, techMax = 0;
@@ -2104,11 +2107,10 @@
       const techVerdict = techMax ? (techScore / techMax >= 0.7 ? 'Bullish Setup' : (techScore / techMax >= 0.4 ? 'Mixed / Sideways' : 'Bearish Pressure')) : 'Use Chart Link';
 
       let fundScore = 0, fundMax = 0;
-      const peNum = parseFloat(String(fund.pe).replace(/[^0-9.]/g, ''));
       const roeNum = parseFloat(String(fund.roe).replace(/[^0-9.]/g, ''));
       const roceNum = parseFloat(String(fund.roce).replace(/[^0-9.]/g, ''));
       const deNum = parseFloat(String(fund.de).replace(/[^0-9.]/g, ''));
-      if (!isNaN(peNum) && peNum > 0) { fundMax += 2; if (peNum <= 35) fundScore += 2; else if (peNum <= 60) fundScore += 1; }
+      if (!isNaN(peVal) && peVal > 0) { fundMax += 2; if (peVal <= 35) fundScore += 2; else if (peVal <= 60) fundScore += 1; }
       if (!isNaN(roeNum)) { fundMax += 2; if (roeNum >= 15) fundScore += 2; else if (roeNum >= 10) fundScore += 1; }
       if (!isNaN(roceNum)) { fundMax += 2; if (roceNum >= 16) fundScore += 2; else if (roceNum >= 12) fundScore += 1; }
       if (!isNaN(deNum)) { fundMax += 2; if (deNum <= 0.6) fundScore += 2; else if (deNum <= 1.2) fundScore += 1; }
@@ -2176,6 +2178,7 @@
 
       const dmaBias = (sma20 && sma50) ? (sma20 > sma50 ? 'Golden Bias (20D > 50D)' : 'Bearish Bias (20D < 50D)') : 'N/A';
       const trendNote = (cmp && sma20) ? (cmp > sma20 ? 'Bullish (>20 DMA)' : 'Weak (<20 DMA)') : 'Monitor';
+      const allNA = (fund.mcap === 'N/A' && fund.pe === 'N/A' && fund.roce === 'N/A' && fund.roe === 'N/A');
 
       bodyEl.innerHTML = `
         <div class="ai-grid">
@@ -2197,6 +2200,7 @@
         </div>
 
         <div style="font-size:0.82rem;font-weight:800;color:#34d399;margin:10px 0 4px;">🏢 Complete Fundamental Analysis (${fundSource})</div>
+        ${allNA ? `<div style="font-size:0.76rem;color:#fde68a;background:rgba(180,83,9,0.22);border:1px solid #b45309;border-radius:8px;padding:7px 10px;margin-bottom:6px;">⚠️ Browser/proxy ne Screener &amp; Yahoo fundamentals block/rate-limit kiye hain. 1-click <strong>✨ Ask Gemini AI</strong> ya <strong>Screener.in</strong> se complete live fundamentals dekhein.</div>` : ''}
         <div class="ai-grid">
           <div class="ai-stat"><div class="ai-stat-label">Market Cap</div><div class="ai-stat-val" style="font-size:0.85rem;">${fund.mcap}</div></div>
           <div class="ai-stat"><div class="ai-stat-label">P/E Ratio</div><div class="ai-stat-val">${fund.pe}</div></div>
