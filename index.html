@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NSE/BSE Live Radar v56 • Live RSS Multi-Proxy Fix</title>
+  <title>NSE/BSE Live Radar v72 • Live RSS Multi-Proxy Fix</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -373,7 +373,7 @@
   <header>
     <div class="header-inner">
       <div>
-        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v71-sync-fix</span></h1>
+        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v72-watchlist-ai-fix</span></h1>
         <p>Latest-First Announcements, Broker Targets & Verified Original Source Links</p>
       </div>
       <div class="row">
@@ -592,8 +592,11 @@
       try {
         const meta = {
           watchlist: Array.isArray(state.watchlist) ? state.watchlist : [],
+          deletedWatchlist: Array.isArray(state.deletedWatchlist) ? state.deletedWatchlist : [],
+          watchlistInit: true,
           tickerStocks: Array.isArray(state.tickerStocks) ? state.tickerStocks : [],
           hiddenTickerStocks: Array.isArray(state.hiddenTickerStocks) ? state.hiddenTickerStocks : [],
+          cloudUpdatedAt: state.cloudUpdatedAt || Date.now(),
           livePrices: state.livePrices || {},
           tickerSpeed: state.tickerSpeed || 12,
           tickerColor: state.tickerColor || 'dark',
@@ -647,7 +650,17 @@
       '{}'
     );
     if (!state.news) state.news = [];
-    if (!state.watchlist) state.watchlist = ['MEESHO', 'RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'APOLLO MICRO SYSTEMS', 'IFCI'];
+    if (!Array.isArray(state.deletedWatchlist)) state.deletedWatchlist = [];
+    if (!state.watchlist) {
+      state.watchlist = ['MEESHO', 'RELIANCE', 'TCS', 'INFY', 'HDFCBANK', 'APOLLO MICRO SYSTEMS', 'IFCI'];
+      state.watchlistInit = true;
+    } else if (!state.watchlistInit) {
+      state.watchlistInit = true;
+    }
+    if (Array.isArray(state.deletedWatchlist) && state.deletedWatchlist.length) {
+      const _delSet = new Set(state.deletedWatchlist.map(x => String(x || '').trim().toUpperCase()));
+      state.watchlist = state.watchlist.filter(x => !_delSet.has(String(x || '').trim().toUpperCase()));
+    }
     if (!state.lastSync) state.lastSync = '';
     if (!state.pollMs) state.pollMs = 60000;
     if (!state.light) state.light = false;
@@ -665,7 +678,12 @@
       const _metaRaw = localStorage.getItem(META_KEY);
       if (_metaRaw) {
         const _meta = JSON.parse(_metaRaw);
-        if (Array.isArray(_meta.watchlist) && _meta.watchlist.length > 0) state.watchlist = _meta.watchlist;
+        if (Array.isArray(_meta.deletedWatchlist)) state.deletedWatchlist = _meta.deletedWatchlist;
+        if (Array.isArray(_meta.watchlist)) {
+          const _mDel = new Set((state.deletedWatchlist || []).map(x => String(x || '').trim().toUpperCase()));
+          state.watchlist = _meta.watchlist.filter(x => !_mDel.has(String(x || '').trim().toUpperCase()));
+        }
+        if (_meta.cloudUpdatedAt) state.cloudUpdatedAt = Math.max(Number(state.cloudUpdatedAt || 0), Number(_meta.cloudUpdatedAt || 0));
         if (Array.isArray(_meta.tickerStocks)) state.tickerStocks = _meta.tickerStocks;
         if (Array.isArray(_meta.hiddenTickerStocks)) state.hiddenTickerStocks = _meta.hiddenTickerStocks;
         if (_meta.livePrices && typeof _meta.livePrices === 'object') {
@@ -1150,6 +1168,7 @@
     function buildCloudMeta() {
       return {
         watchlist: Array.isArray(state.watchlist) ? state.watchlist : [],
+        deletedWatchlist: Array.isArray(state.deletedWatchlist) ? state.deletedWatchlist : [],
         tickerStocks: Array.isArray(state.tickerStocks) ? state.tickerStocks : [],
         hiddenTickerStocks: Array.isArray(state.hiddenTickerStocks) ? state.hiddenTickerStocks : [],
         tickerSpeed: state.tickerSpeed || 12,
@@ -1217,12 +1236,20 @@
         const remote = res.data;
         const remoteTs = Number(remote.updatedAt || 0);
         const localTs = Number(state.cloudUpdatedAt || 0);
-        if (!forceApply && remoteTs <= localTs) return false;
+        if (remoteTs <= localTs) return false;
 
         let changed = false;
-        if (Array.isArray(remote.watchlist) && JSON.stringify(remote.watchlist) !== JSON.stringify(state.watchlist)) {
-          state.watchlist = remote.watchlist;
-          changed = true;
+        if (Array.isArray(remote.deletedWatchlist)) {
+          const mergedDel = Array.from(new Set([...(state.deletedWatchlist || []), ...remote.deletedWatchlist].map(x => String(x || '').trim().toUpperCase()).filter(Boolean)));
+          state.deletedWatchlist = mergedDel;
+        }
+        if (Array.isArray(remote.watchlist)) {
+          const delSet = new Set((state.deletedWatchlist || []).map(x => String(x || '').trim().toUpperCase()));
+          const cleanedRemote = remote.watchlist.filter(x => !delSet.has(String(x || '').trim().toUpperCase()));
+          if (JSON.stringify(cleanedRemote) !== JSON.stringify(state.watchlist)) {
+            state.watchlist = cleanedRemote;
+            changed = true;
+          }
         }
         if (Array.isArray(remote.tickerStocks) && JSON.stringify(remote.tickerStocks) !== JSON.stringify(state.tickerStocks)) {
           state.tickerStocks = remote.tickerStocks;
@@ -1838,6 +1865,23 @@
       if (bg) bg.classList.remove('open');
     }
 
+    function copyAiResearchPrompt(sym, encodedPrompt) {
+      const text = decodeURIComponent(encodedPrompt || '');
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast({ category: 'Market News', ts: Date.now(), title: `${sym} AI research prompt copied!`, publisher: 'AI Tool' });
+        }).catch(() => {});
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch {}
+        document.body.removeChild(ta);
+        showToast({ category: 'Market News', ts: Date.now(), title: `${sym} AI research prompt copied!`, publisher: 'AI Tool' });
+      }
+    }
+
     async function openAiStockModal(sym) {
       const s = String(sym || '').trim().toUpperCase();
       const bg = document.getElementById('aiModalBg');
@@ -1846,7 +1890,7 @@
       if (!bg || !titleEl || !bodyEl) return;
 
       titleEl.textContent = `✨ AI Deep-Dive: ${s} (NSE/BSE)`;
-      bodyEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);">Fetching live price, technicals, Google Finance links & analyst consensus for <strong>${s}</strong>...</div>`;
+      bodyEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);">Fetching live price, RSI(14), 20/50 DMA, 52W levels & analyst buzz for <strong>${s}</strong>...</div>`;
       bg.classList.add('open');
 
       const gfSearchUrl = `https://www.google.com/finance/quote/${encodeURIComponent(s)}:NSE`;
@@ -1854,51 +1898,94 @@
       const screenerUrl = `https://www.screener.in/company/${encodeURIComponent(s)}/consolidated/`;
       const trendlyneUrl = `https://trendlyne.com/equity/search/?q=${encodeURIComponent(s)}`;
       const tvUrl = `https://in.tradingview.com/chart/?symbol=NSE:${encodeURIComponent(s)}`;
+      const tickertapeUrl = `https://www.tickertape.in/search?q=${encodeURIComponent(s)}`;
+      const nseUrl = `https://www.nseindia.com/get-quotes/equity?symbol=${encodeURIComponent(s)}`;
+
+      const aiPrompt = `Analyze Indian listed stock ${s} (NSE/BSE) with verified latest data: 1) Current price, P/E, P/B, ROE, ROCE, Debt-to-Equity. 2) Latest quarterly results (Revenue, EBITDA, PAT YoY/QoQ). 3) Key order wins, corporate actions (dividend/split/bonus/buyback/demerger), bulk/block deals. 4) Broker targets & Buy/Hold/Sell consensus. 5) Key upside catalysts & downside risks. Cite sources.`;
+      const perplexityUrl = `https://www.perplexity.ai/search?q=${encodeURIComponent(aiPrompt)}`;
+      const chatgptUrl = `https://chatgpt.com/?q=${encodeURIComponent(aiPrompt)}`;
 
       let livePriceHtml = '';
-      let trendNote = 'Hold / Monitor Breakout';
-      let rsiNote = 'Neutral';
+      let trendNote = 'Monitor / Neutral';
+      let rsiVal = null;
+      let dmaBias = 'N/A';
+      let support3m = null;
+      let resist3m = null;
       let p = state.livePrices && state.livePrices[s];
+
+      const calcRsi14 = (arr) => {
+        if (!arr || arr.length < 15) return null;
+        let gains = 0, losses = 0;
+        for (let i = arr.length - 14; i < arr.length; i++) {
+          const d = arr[i] - arr[i - 1];
+          if (d > 0) gains += d; else losses += Math.abs(d);
+        }
+        const avgG = gains / 14, avgL = losses / 14;
+        if (avgL === 0) return 100;
+        const rs = avgG / avgL;
+        return 100 - (100 / (1 + rs));
+      };
 
       if (navigator.onLine) {
         try {
           const clean = s.replace(/\s+/g, '');
           const yfUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(clean)}.NS?interval=1d&range=3mo`;
-          const bridge = `https://api.allorigins.win/raw?url=${encodeURIComponent(yfUrl)}`;
-          const res = await fetch(bridge, { cache: 'no-store' });
-          if (res.ok) {
-            const data = await res.json();
-            const result = data?.chart?.result?.[0];
-            const meta = result?.meta;
-            const closes = (result?.indicators?.quote?.[0]?.close || []).filter(v => typeof v === 'number');
-            if (meta && typeof meta.regularMarketPrice === 'number') {
-              const price = meta.regularMarketPrice;
-              const prev = meta.chartPreviousClose || meta.previousClose || price;
-              const chgPct = prev ? ((price - prev) / prev) * 100 : 0;
-              const sma20 = closes.length >= 20 ? (closes.slice(-20).reduce((a, b) => a + b, 0) / 20) : null;
-              const sma50 = closes.length >= 50 ? (closes.slice(-50).reduce((a, b) => a + b, 0) / 50) : null;
-              if (sma20 && price > sma20) trendNote = 'Bullish (Above 20 DMA)';
-              else if (sma20 && price < sma20) trendNote = 'Weak / Consolidation (Below 20 DMA)';
-              if (sma20 && sma50) rsiNote = sma20 > sma50 ? 'Golden Bias (20D > 50D)' : 'Bearish Bias (20D < 50D)';
-              p = { price, prevClose: prev, changePct: chgPct, high52: meta.fiftyTwoWeekHigh, low52: meta.fiftyTwoWeekLow };
-              state.livePrices[s] = { ...p, updatedAt: Date.now() };
-              livePriceHtml = `
-                <div class="ai-grid">
-                  <div class="ai-stat"><div class="ai-stat-label">Live Price (NSE)</div><div class="ai-stat-val">₹${price.toFixed(2)}</div></div>
-                  <div class="ai-stat"><div class="ai-stat-label">Change %</div><div class="ai-stat-val" style="color:${chgPct >= 0 ? 'var(--success)' : 'var(--danger)'};">${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%</div></div>
-                  <div class="ai-stat"><div class="ai-stat-label">52W High / Low</div><div class="ai-stat-val">₹${meta.fiftyTwoWeekHigh ? meta.fiftyTwoWeekHigh.toFixed(1) : '-'} / ₹${meta.fiftyTwoWeekLow ? meta.fiftyTwoWeekLow.toFixed(1) : '-'}</div></div>
-                  <div class="ai-stat"><div class="ai-stat-label">20 DMA Trend</div><div class="ai-stat-val" style="font-size:0.82rem;">${trendNote}</div></div>
-                </div>`;
+          const gas = (state && state.gasProxyUrl || '').trim();
+          const eps = [
+            ...(gas ? [`${gas}${gas.includes('?') ? '&' : '?'}url=${encodeURIComponent(yfUrl)}`] : []),
+            `https://api.allorigins.win/raw?url=${encodeURIComponent(yfUrl)}`,
+            `https://corsproxy.io/?url=${encodeURIComponent(yfUrl)}`
+          ];
+          const data = await Promise.any(eps.map(async (ep) => {
+            const ctrl = new AbortController();
+            const t = setTimeout(() => ctrl.abort(), 6500);
+            const res = await fetch(ep, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(t));
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            return res.json();
+          }));
+          const result = data?.chart?.result?.[0];
+          const meta = result?.meta;
+          const closes = (result?.indicators?.quote?.[0]?.close || []).filter(v => typeof v === 'number' && !isNaN(v));
+          if (meta && typeof meta.regularMarketPrice === 'number') {
+            const price = meta.regularMarketPrice;
+            const prev = meta.chartPreviousClose || meta.previousClose || price;
+            const chgPct = prev ? ((price - prev) / prev) * 100 : 0;
+            const sma20 = closes.length >= 20 ? (closes.slice(-20).reduce((a, b) => a + b, 0) / 20) : null;
+            const sma50 = closes.length >= 50 ? (closes.slice(-50).reduce((a, b) => a + b, 0) / 50) : null;
+            rsiVal = calcRsi14(closes);
+            if (closes.length >= 5) {
+              support3m = Math.min(...closes);
+              resist3m = Math.max(...closes);
             }
+            if (sma20 && price > sma20) trendNote = 'Bullish (Above 20 DMA)';
+            else if (sma20 && price < sma20) trendNote = 'Weak / Consolidation (Below 20 DMA)';
+            if (sma20 && sma50) dmaBias = sma20 > sma50 ? 'Golden Bias (20D > 50D)' : 'Bearish Bias (20D < 50D)';
+            p = { price, prevClose: prev, changePct: chgPct, high52: meta.fiftyTwoWeekHigh, low52: meta.fiftyTwoWeekLow };
+            state.livePrices[s] = { ...p, updatedAt: Date.now() };
+            livePriceHtml = `
+              <div class="ai-grid">
+                <div class="ai-stat"><div class="ai-stat-label">Live Price (NSE)</div><div class="ai-stat-val">₹${price.toFixed(2)}</div></div>
+                <div class="ai-stat"><div class="ai-stat-label">Change %</div><div class="ai-stat-val" style="color:${chgPct >= 0 ? 'var(--success)' : 'var(--danger)'};">${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%</div></div>
+                <div class="ai-stat"><div class="ai-stat-label">52W High / Low</div><div class="ai-stat-val">₹${meta.fiftyTwoWeekHigh ? meta.fiftyTwoWeekHigh.toFixed(1) : '-'} / ₹${meta.fiftyTwoWeekLow ? meta.fiftyTwoWeekLow.toFixed(1) : '-'}</div></div>
+                <div class="ai-stat"><div class="ai-stat-label">RSI (14)</div><div class="ai-stat-val" style="color:${rsiVal !== null ? (rsiVal > 70 ? 'var(--danger)' : (rsiVal < 30 ? 'var(--success)' : 'var(--text)')) : 'var(--muted)'};">${rsiVal !== null ? rsiVal.toFixed(1) : '-'} ${rsiVal !== null ? (rsiVal > 70 ? '(OB)' : (rsiVal < 30 ? '(OS)' : '(Neutral)')) : ''}</div></div>
+                <div class="ai-stat"><div class="ai-stat-label">20 DMA Trend</div><div class="ai-stat-val" style="font-size:0.82rem;">${trendNote}</div></div>
+                <div class="ai-stat"><div class="ai-stat-label">3M Support / Resist</div><div class="ai-stat-val" style="font-size:0.82rem;">₹${support3m ? support3m.toFixed(1) : '-'} / ₹${resist3m ? resist3m.toFixed(1) : '-'}</div></div>
+              </div>`;
           }
         } catch {}
       }
 
-      if (!livePriceHtml) {
-        livePriceHtml = `<div class="card" style="background:var(--surface-2);font-size:0.82rem;">Live price bridge unreachable right now — use the direct <strong>Google Finance</strong> & <strong>TradingView</strong> links below for real-time ticks.</div>`;
+      if (!livePriceHtml && p && typeof p.price === 'number') {
+        livePriceHtml = `
+          <div class="ai-grid">
+            <div class="ai-stat"><div class="ai-stat-label">Last Saved Price</div><div class="ai-stat-val">₹${p.price.toFixed(2)}</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">Change %</div><div class="ai-stat-val" style="color:${(p.changePct || 0) >= 0 ? 'var(--success)' : 'var(--danger)'};">${(p.changePct || 0) >= 0 ? '+' : ''}${(p.changePct || 0).toFixed(2)}%</div></div>
+          </div>`;
+      } else if (!livePriceHtml) {
+        livePriceHtml = `<div class="card" style="background:var(--surface-2);font-size:0.82rem;">Live price bridge unreachable right now — use the direct <strong>Google Finance</strong>, <strong>Perplexity AI</strong> & <strong>TradingView</strong> links below for real-time complete data.</div>`;
       }
 
-      const relatedNews = state.news.filter(n => matchesWatchlist(n, s)).slice(0, 6);
+      const relatedNews = state.news.filter(n => matchesWatchlist(n, s)).slice(0, 8);
       const brokerBuyCount = relatedNews.filter(n => /\bbuy\b|upgrade|outperform|target raised|target hike/i.test(n.title || '')).length;
       const brokerSellCount = relatedNews.filter(n => /\bsell\b|downgrade|target cut|underperform/i.test(n.title || '')).length;
       const brokerHoldCount = relatedNews.filter(n => /\bhold\b|neutral/i.test(n.title || '')).length;
@@ -1906,17 +1993,27 @@
       bodyEl.innerHTML = `
         ${livePriceHtml}
         <div class="ai-grid">
-          <div class="ai-stat"><div class="ai-stat-label">Moving Avg Bias</div><div class="ai-stat-val" style="font-size:0.82rem;">${rsiNote}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">Moving Avg Bias</div><div class="ai-stat-val" style="font-size:0.82rem;">${dmaBias}</div></div>
           <div class="ai-stat"><div class="ai-stat-label">Recent Broker Buzz (Saved)</div><div class="ai-stat-val" style="font-size:0.82rem;">Buy: ${brokerBuyCount} | Hold: ${brokerHoldCount} | Sell: ${brokerSellCount}</div></div>
         </div>
-        <div class="card" style="background:var(--surface-2);margin-top:8px;">
-          <strong style="font-size:0.85rem;">🔗 Complete Fundamentals, Targets & Charts (Direct Sources)</strong>
+        <div class="card" style="background:rgba(99,102,241,0.12);border:1px solid #6366f1;margin-top:8px;">
+          <strong style="font-size:0.85rem;">🤖 1-Click Complete AI Fundamental & Target Report</strong>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-            <a href="${gfSearchUrl}" target="_blank" rel="noopener noreferrer" class="btn-link"><button class="sm">Google Finance (NSE)</button></a>
-            <a href="${gfBseUrl}" target="_blank" rel="noopener noreferrer" class="btn-link"><button class="sec sm">Google Finance (BSE)</button></a>
-            <a href="${screenerUrl}" target="_blank" rel="noopener noreferrer" class="btn-link"><button class="sec sm">Screener.in (Fundamentals)</button></a>
-            <a href="${tvUrl}" target="_blank" rel="noopener noreferrer" class="btn-link"><button class="sec sm">TradingView (Technicals)</button></a>
-            <a href="${trendlyneUrl}" target="_blank" rel="noopener noreferrer" class="btn-link"><button class="sec sm">Trendlyne (Analyst Consensus)</button></a>
+            <a href="${perplexityUrl}" target="_blank" rel="noopener noreferrer"><button class="sm" style="background:#0ea5e9;">Ask Perplexity AI</button></a>
+            <a href="${chatgptUrl}" target="_blank" rel="noopener noreferrer"><button class="sm" style="background:#10b981;color:#052e16;">Ask ChatGPT</button></a>
+            <button class="sec sm" onclick="copyAiResearchPrompt('${s}', '${encodeURIComponent(aiPrompt)}')">📋 Copy AI Prompt</button>
+          </div>
+        </div>
+        <div class="card" style="background:var(--surface-2);margin-top:8px;">
+          <strong style="font-size:0.85rem;">🔗 Direct Verified Fundamentals, Filings & Charts</strong>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <a href="${nseUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">NSE Quote</button></a>
+            <a href="${gfSearchUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Google Finance (NSE)</button></a>
+            <a href="${gfBseUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Google Finance (BSE)</button></a>
+            <a href="${screenerUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Screener.in</button></a>
+            <a href="${tickertapeUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Tickertape</button></a>
+            <a href="${tvUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">TradingView</button></a>
+            <a href="${trendlyneUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Trendlyne Targets</button></a>
           </div>
         </div>
         <div style="margin-top:10px;">
@@ -1926,7 +2023,7 @@
             : `<div style="font-size:0.8rem;color:var(--muted);padding:6px 0;">Abhi saved news kam hai — Watchlist News tab me Refresh karein.</div>`}
         </div>
         <div style="font-size:0.72rem;color:var(--muted);margin-top:8px;">
-          *AI summary & technical levels are for educational/informational reference only, not certified investment advice.
+          *AI research links, RSI(14) & technical levels are for educational/informational reference only, not certified investment advice.
         </div>
       `;
     }
@@ -2063,14 +2160,19 @@
     }
 
     function removeWatchStockByName(sym) {
-      const idx = state.watchlist.findIndex(s => s.toUpperCase() === String(sym).toUpperCase());
+      const key = String(sym || '').trim().toUpperCase();
+      const idx = state.watchlist.findIndex(s => String(s || '').trim().toUpperCase() === key);
       if (idx >= 0) {
         const _rem = state.watchlist.splice(idx, 1)[0];
-        if (_rem && Array.isArray(state.tickerStocks)) state.tickerStocks = state.tickerStocks.filter(x => x.toUpperCase() !== _rem.toUpperCase());
+        if (!Array.isArray(state.deletedWatchlist)) state.deletedWatchlist = [];
+        if (!state.deletedWatchlist.includes(key)) state.deletedWatchlist.push(key);
+        if (_rem && Array.isArray(state.tickerStocks)) state.tickerStocks = state.tickerStocks.filter(x => String(x || '').toUpperCase() !== key);
+        state.cloudUpdatedAt = Date.now();
         if (selectedWatchFilter === sym) selectedWatchFilter = 'ALL';
         save();
+        if (typeof pushCloudState === 'function') pushCloudState(true);
         renderActiveTab();
-        showToast({ category: 'Market News', ts: Date.now(), title: `${sym} removed from Watchlist.`, publisher: 'Watchlist' });
+        showToast({ category: 'Market News', ts: Date.now(), title: `${key} removed permanently from Watchlist.`, publisher: 'Watchlist' });
       }
     }
 
@@ -3091,6 +3193,8 @@
       const val = (sym || '').trim().toUpperCase();
       if (val && !state.watchlist.includes(val)) {
         state.watchlist.push(val);
+        state.deletedWatchlist = (state.deletedWatchlist || []).filter(x => String(x || '').trim().toUpperCase() !== val);
+        state.cloudUpdatedAt = Date.now();
         state.hiddenTickerStocks = (state.hiddenTickerStocks || []).filter(x => String(x).toUpperCase() !== val);
         if (!Array.isArray(state.tickerStocks)) state.tickerStocks = [];
         if (!state.tickerStocks.includes(val)) state.tickerStocks.push(val);
@@ -3114,6 +3218,8 @@
       if (!val) return;
       if (!state.watchlist.includes(val)) {
         state.watchlist.push(val);
+        state.deletedWatchlist = (state.deletedWatchlist || []).filter(x => String(x || '').trim().toUpperCase() !== val);
+        state.cloudUpdatedAt = Date.now();
         state.hiddenTickerStocks = (state.hiddenTickerStocks || []).filter(x => String(x).toUpperCase() !== val);
         if (!Array.isArray(state.tickerStocks)) state.tickerStocks = [];
         if (!state.tickerStocks.includes(val)) state.tickerStocks.push(val);
@@ -3143,8 +3249,15 @@
 
     function removeWatchStock(idx) {
       const _rem = state.watchlist.splice(idx, 1)[0];
-        if (_rem && Array.isArray(state.tickerStocks)) state.tickerStocks = state.tickerStocks.filter(x => x.toUpperCase() !== _rem.toUpperCase());
+      if (_rem) {
+        const key = String(_rem).trim().toUpperCase();
+        if (!Array.isArray(state.deletedWatchlist)) state.deletedWatchlist = [];
+        if (!state.deletedWatchlist.includes(key)) state.deletedWatchlist.push(key);
+        if (Array.isArray(state.tickerStocks)) state.tickerStocks = state.tickerStocks.filter(x => String(x || '').toUpperCase() !== key);
+      }
+      state.cloudUpdatedAt = Date.now();
       save();
+      if (typeof pushCloudState === 'function') pushCloudState(true);
       renderWatchlistTab();
     }
 
@@ -3308,7 +3421,7 @@
     }
     renderActiveTab();
     checkDayRollover(false);
-    pullCloudState(true).catch(() => {});
+    pullCloudState(false).catch(() => {});
     fetchLiveTickerPrices();
     fetchAllLiveFeeds(false);
     setPollInterval(state.pollMs);
