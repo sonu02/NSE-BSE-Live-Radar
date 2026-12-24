@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nse-bse-radar-v72-watchlist-ai-fix';
+const CACHE_NAME = 'nse-bse-radar-v73-ai-gemini-brokers';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 
 self.addEventListener('install', (e) => {

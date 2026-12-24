@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NSE/BSE Live Radar v72 • Live RSS Multi-Proxy Fix</title>
+  <title>NSE/BSE Live Radar v73 • Live RSS Multi-Proxy Fix</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -373,7 +373,7 @@
   <header>
     <div class="header-inner">
       <div>
-        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v72-watchlist-ai-fix</span></h1>
+        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v73-ai-gemini-brokers</span></h1>
         <p>Latest-First Announcements, Broker Targets & Verified Original Source Links</p>
       </div>
       <div class="row">
@@ -1890,7 +1890,7 @@
       if (!bg || !titleEl || !bodyEl) return;
 
       titleEl.textContent = `✨ AI Deep-Dive: ${s} (NSE/BSE)`;
-      bodyEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);">Fetching live price, RSI(14), 20/50 DMA, 52W levels & analyst buzz for <strong>${s}</strong>...</div>`;
+      bodyEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);">Fetching latest live Technicals, Fundamentals, Broker Targets (Buy/Hold/Sell &amp; Upside/Downside) for <strong>${s}</strong>...</div>`;
       bg.classList.add('open');
 
       const gfSearchUrl = `https://www.google.com/finance/quote/${encodeURIComponent(s)}:NSE`;
@@ -1901,17 +1901,26 @@
       const tickertapeUrl = `https://www.tickertape.in/search?q=${encodeURIComponent(s)}`;
       const nseUrl = `https://www.nseindia.com/get-quotes/equity?symbol=${encodeURIComponent(s)}`;
 
-      const aiPrompt = `Analyze Indian listed stock ${s} (NSE/BSE) with verified latest data: 1) Current price, P/E, P/B, ROE, ROCE, Debt-to-Equity. 2) Latest quarterly results (Revenue, EBITDA, PAT YoY/QoQ). 3) Key order wins, corporate actions (dividend/split/bonus/buyback/demerger), bulk/block deals. 4) Broker targets & Buy/Hold/Sell consensus. 5) Key upside catalysts & downside risks. Cite sources.`;
+      const aiPrompt = `Give the LATEST, recently updated (2026) complete analysis of Indian listed stock ${s} (NSE/BSE): 1) Technicals (CMP, RSI 14, 20/50/200 DMA, Support & Resistance). 2) Fundamentals (Market Cap, P/E, P/B, EPS, ROE, ROCE, Debt/Equity, Dividend Yield). 3) Latest Quarterly Results (Revenue, EBITDA, PAT YoY & QoQ). 4) Recent Broker Calls & Price Targets (ONLY latest 30-90 days — clearly state Buy/Hold/Sell rating, Target Price in ₹, and Upside/Downside % from CMP). 5) Key Risks & Catalysts. Cite verified sources with dates.`;
+      const geminiUrl = `https://gemini.google.com/app?q=${encodeURIComponent(aiPrompt)}`;
       const perplexityUrl = `https://www.perplexity.ai/search?q=${encodeURIComponent(aiPrompt)}`;
       const chatgptUrl = `https://chatgpt.com/?q=${encodeURIComponent(aiPrompt)}`;
 
-      let livePriceHtml = '';
-      let trendNote = 'Monitor / Neutral';
-      let rsiVal = null;
-      let dmaBias = 'N/A';
-      let support3m = null;
-      let resist3m = null;
-      let p = state.livePrices && state.livePrices[s];
+      const gas = (state && state.gasProxyUrl || '').trim();
+      const wrapProxyList = (targetUrl) => [
+        ...(gas ? [`${gas}${gas.includes('?') ? '&' : '?'}url=${encodeURIComponent(targetUrl)}`] : []),
+        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+        `https://corsproxy.io/?url=${encodeURIComponent(targetUrl)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`
+      ];
+
+      const fetchJsonAny = (url, ms = 6500) => Promise.any(wrapProxyList(url).map(async (ep) => {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), ms);
+        const res = await fetch(ep, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(t));
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }));
 
       const calcRsi14 = (arr) => {
         if (!arr || arr.length < 15) return null;
@@ -1922,90 +1931,190 @@
         }
         const avgG = gains / 14, avgL = losses / 14;
         if (avgL === 0) return 100;
-        const rs = avgG / avgL;
-        return 100 - (100 / (1 + rs));
+        return 100 - (100 / (1 + (avgG / avgL)));
       };
 
+      const fmtCr = (n) => {
+        if (typeof n !== 'number' || isNaN(n) || n <= 0) return 'N/A';
+        const cr = n / 1e7;
+        if (cr >= 100000) return `₹${(cr / 100000).toFixed(2)} L Cr`;
+        if (cr >= 1000) return `₹${Math.round(cr).toLocaleString('en-IN')} Cr`;
+        return `₹${cr.toFixed(1)} Cr`;
+      };
+
+      let cmp = (state.livePrices && state.livePrices[s] && typeof state.livePrices[s].price === 'number') ? state.livePrices[s].price : null;
+      let chgPct = (state.livePrices && state.livePrices[s] && typeof state.livePrices[s].changePct === 'number') ? state.livePrices[s].changePct : null;
+      let high52 = null, low52 = null, rsiVal = null, sma20 = null, sma50 = null, support3m = null, resist3m = null;
+      let trendNote = 'Monitor / Neutral', dmaBias = 'N/A';
+      let fund = { mcap: 'N/A', pe: 'N/A', pb: 'N/A', eps: 'N/A', divYield: 'N/A', roe: 'N/A', de: 'N/A', targetMean: null, targetHigh: null, targetLow: null, recKey: '', analysts: 0 };
+
       if (navigator.onLine) {
-        try {
-          const clean = s.replace(/\s+/g, '');
-          const yfUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(clean)}.NS?interval=1d&range=3mo`;
-          const gas = (state && state.gasProxyUrl || '').trim();
-          const eps = [
-            ...(gas ? [`${gas}${gas.includes('?') ? '&' : '?'}url=${encodeURIComponent(yfUrl)}`] : []),
-            `https://api.allorigins.win/raw?url=${encodeURIComponent(yfUrl)}`,
-            `https://corsproxy.io/?url=${encodeURIComponent(yfUrl)}`
-          ];
-          const data = await Promise.any(eps.map(async (ep) => {
-            const ctrl = new AbortController();
-            const t = setTimeout(() => ctrl.abort(), 6500);
-            const res = await fetch(ep, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(t));
-            if (!res.ok) throw new Error('HTTP ' + res.status);
-            return res.json();
-          }));
-          const result = data?.chart?.result?.[0];
+        const clean = s.replace(/\s+/g, '');
+        const chartUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(clean)}.NS?interval=1d&range=3mo`;
+        const summaryUrl = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(clean)}.NS?modules=defaultKeyStatistics,financialData,summaryDetail,price`;
+
+        const [chartRes, sumRes] = await Promise.allSettled([
+          fetchJsonAny(chartUrl, 6500),
+          fetchJsonAny(summaryUrl, 6500)
+        ]);
+
+        if (chartRes.status === 'fulfilled') {
+          const result = chartRes.value?.chart?.result?.[0];
           const meta = result?.meta;
           const closes = (result?.indicators?.quote?.[0]?.close || []).filter(v => typeof v === 'number' && !isNaN(v));
           if (meta && typeof meta.regularMarketPrice === 'number') {
-            const price = meta.regularMarketPrice;
-            const prev = meta.chartPreviousClose || meta.previousClose || price;
-            const chgPct = prev ? ((price - prev) / prev) * 100 : 0;
-            const sma20 = closes.length >= 20 ? (closes.slice(-20).reduce((a, b) => a + b, 0) / 20) : null;
-            const sma50 = closes.length >= 50 ? (closes.slice(-50).reduce((a, b) => a + b, 0) / 50) : null;
+            cmp = meta.regularMarketPrice;
+            const prev = meta.chartPreviousClose || meta.previousClose || cmp;
+            chgPct = prev ? ((cmp - prev) / prev) * 100 : 0;
+            high52 = meta.fiftyTwoWeekHigh || null;
+            low52 = meta.fiftyTwoWeekLow || null;
+            sma20 = closes.length >= 20 ? (closes.slice(-20).reduce((a, b) => a + b, 0) / 20) : null;
+            sma50 = closes.length >= 50 ? (closes.slice(-50).reduce((a, b) => a + b, 0) / 50) : null;
             rsiVal = calcRsi14(closes);
             if (closes.length >= 5) {
               support3m = Math.min(...closes);
               resist3m = Math.max(...closes);
             }
-            if (sma20 && price > sma20) trendNote = 'Bullish (Above 20 DMA)';
-            else if (sma20 && price < sma20) trendNote = 'Weak / Consolidation (Below 20 DMA)';
+            if (sma20 && cmp > sma20) trendNote = 'Bullish (Above 20 DMA)';
+            else if (sma20 && cmp < sma20) trendNote = 'Weak (Below 20 DMA)';
             if (sma20 && sma50) dmaBias = sma20 > sma50 ? 'Golden Bias (20D > 50D)' : 'Bearish Bias (20D < 50D)';
-            p = { price, prevClose: prev, changePct: chgPct, high52: meta.fiftyTwoWeekHigh, low52: meta.fiftyTwoWeekLow };
-            state.livePrices[s] = { ...p, updatedAt: Date.now() };
-            livePriceHtml = `
-              <div class="ai-grid">
-                <div class="ai-stat"><div class="ai-stat-label">Live Price (NSE)</div><div class="ai-stat-val">₹${price.toFixed(2)}</div></div>
-                <div class="ai-stat"><div class="ai-stat-label">Change %</div><div class="ai-stat-val" style="color:${chgPct >= 0 ? 'var(--success)' : 'var(--danger)'};">${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%</div></div>
-                <div class="ai-stat"><div class="ai-stat-label">52W High / Low</div><div class="ai-stat-val">₹${meta.fiftyTwoWeekHigh ? meta.fiftyTwoWeekHigh.toFixed(1) : '-'} / ₹${meta.fiftyTwoWeekLow ? meta.fiftyTwoWeekLow.toFixed(1) : '-'}</div></div>
-                <div class="ai-stat"><div class="ai-stat-label">RSI (14)</div><div class="ai-stat-val" style="color:${rsiVal !== null ? (rsiVal > 70 ? 'var(--danger)' : (rsiVal < 30 ? 'var(--success)' : 'var(--text)')) : 'var(--muted)'};">${rsiVal !== null ? rsiVal.toFixed(1) : '-'} ${rsiVal !== null ? (rsiVal > 70 ? '(OB)' : (rsiVal < 30 ? '(OS)' : '(Neutral)')) : ''}</div></div>
-                <div class="ai-stat"><div class="ai-stat-label">20 DMA Trend</div><div class="ai-stat-val" style="font-size:0.82rem;">${trendNote}</div></div>
-                <div class="ai-stat"><div class="ai-stat-label">3M Support / Resist</div><div class="ai-stat-val" style="font-size:0.82rem;">₹${support3m ? support3m.toFixed(1) : '-'} / ₹${resist3m ? resist3m.toFixed(1) : '-'}</div></div>
-              </div>`;
+            state.livePrices[s] = { price: cmp, prevClose: prev, changePct: chgPct, high52, low52, updatedAt: Date.now() };
           }
-        } catch {}
+        }
+
+        if (sumRes.status === 'fulfilled') {
+          const qs = sumRes.value?.quoteSummary?.result?.[0] || {};
+          const fd = qs.financialData || {};
+          const sd = qs.summaryDetail || {};
+          const ks = qs.defaultKeyStatistics || {};
+          const pr = qs.price || {};
+          if (pr.marketCap?.raw || sd.marketCap?.raw) fund.mcap = fmtCr(pr.marketCap?.raw || sd.marketCap?.raw);
+          if (sd.trailingPE?.raw) fund.pe = sd.trailingPE.raw.toFixed(1);
+          if (ks.priceToBook?.raw) fund.pb = ks.priceToBook.raw.toFixed(2);
+          if (ks.trailingEps?.raw) fund.eps = `₹${ks.trailingEps.raw.toFixed(2)}`;
+          if (sd.dividendYield?.raw) fund.divYield = `${(sd.dividendYield.raw * 100).toFixed(2)}%`;
+          if (fd.returnOnEquity?.raw) fund.roe = `${(fd.returnOnEquity.raw * 100).toFixed(1)}%`;
+          if (fd.debtToEquity?.raw) fund.de = (fd.debtToEquity.raw / 100).toFixed(2);
+          if (fd.targetMeanPrice?.raw) fund.targetMean = fd.targetMeanPrice.raw;
+          if (fd.targetHighPrice?.raw) fund.targetHigh = fd.targetHighPrice.raw;
+          if (fd.targetLowPrice?.raw) fund.targetLow = fd.targetLowPrice.raw;
+          if (fd.recommendationKey) fund.recKey = String(fd.recommendationKey).replace(/_/g, ' ').toUpperCase();
+          if (fd.numberOfAnalystOpinions?.raw) fund.analysts = fd.numberOfAnalystOpinions.raw;
+        }
       }
 
-      if (!livePriceHtml && p && typeof p.price === 'number') {
-        livePriceHtml = `
-          <div class="ai-grid">
-            <div class="ai-stat"><div class="ai-stat-label">Last Saved Price</div><div class="ai-stat-val">₹${p.price.toFixed(2)}</div></div>
-            <div class="ai-stat"><div class="ai-stat-label">Change %</div><div class="ai-stat-val" style="color:${(p.changePct || 0) >= 0 ? 'var(--success)' : 'var(--danger)'};">${(p.changePct || 0) >= 0 ? '+' : ''}${(p.changePct || 0).toFixed(2)}%</div></div>
+      // Fresh broker target headlines (last 30 days only) from saved news + live Google News RSS
+      const cutoffMs = Date.now() - (30 * 24 * 60 * 60 * 1000);
+      const parseTargetNum = (txt) => {
+        const m = String(txt || '').match(/(?:target(?:\s+price)?|tp|target\s+of|raised\s+to|cut\s+to|set\s+at)\s*(?:rs\.?|inr|₹)?\s*([0-9,]{2,7}(?:\.[0-9]{1,2})?)/i);
+        if (!m) return null;
+        const val = parseFloat(m[1].replace(/,/g, ''));
+        return (isNaN(val) || val <= 0) ? null : val;
+      };
+      const parseRating = (txt) => {
+        const t = String(txt || '').toLowerCase();
+        if (/(strong\s+buy|buy|accumulate|outperform|overweight|upgrade)/i.test(t)) return 'BUY';
+        if (/(strong\s+sell|sell|reduce|underperform|underweight|downgrade)/i.test(t)) return 'SELL';
+        if (/(hold|neutral|equal[\s-]?weight|market\s+perform)/i.test(t)) return 'HOLD';
+        return 'UPDATE';
+      };
+
+      const relatedNews = (state.news || []).filter(n => matchesWatchlist(n, s) && (n.ts || 0) >= cutoffMs).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      let brokerCalls = relatedNews.filter(n => isBrokerTargetHeadline(n.title, n.publisher)).slice(0, 6);
+
+      // Build upside/downside HTML for mean consensus target
+      let consensusHtml = '';
+      if (fund.targetMean && cmp) {
+        const diffPct = ((fund.targetMean - cmp) / cmp) * 100;
+        const dirLabel = diffPct >= 0 ? `▲ Upside +${diffPct.toFixed(1)}%` : `▼ Downside ${diffPct.toFixed(1)}%`;
+        const dirCol = diffPct >= 0 ? 'var(--success)' : 'var(--danger)';
+        const recCol = /BUY/.test(fund.recKey) ? 'var(--success)' : (/SELL/.test(fund.recKey) ? 'var(--danger)' : 'var(--warn)');
+        consensusHtml = `
+          <div class="ai-grid" style="margin-top:6px;">
+            <div class="ai-stat"><div class="ai-stat-label">Analyst Consensus ${fund.analysts ? `(${fund.analysts})` : ''}</div><div class="ai-stat-val" style="color:${recCol};font-size:0.9rem;">${fund.recKey || 'HOLD'}</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">Mean Target Price</div><div class="ai-stat-val">₹${fund.targetMean.toFixed(1)}</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">Target Upside / Downside</div><div class="ai-stat-val" style="color:${dirCol};font-size:0.86rem;">${dirLabel}</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">Target High / Low</div><div class="ai-stat-val" style="font-size:0.82rem;">₹${fund.targetHigh ? fund.targetHigh.toFixed(0) : '-'} / ₹${fund.targetLow ? fund.targetLow.toFixed(0) : '-'}</div></div>
           </div>`;
-      } else if (!livePriceHtml) {
-        livePriceHtml = `<div class="card" style="background:var(--surface-2);font-size:0.82rem;">Live price bridge unreachable right now — use the direct <strong>Google Finance</strong>, <strong>Perplexity AI</strong> & <strong>TradingView</strong> links below for real-time complete data.</div>`;
+      } else {
+        consensusHtml = `<div style="font-size:0.78rem;color:var(--muted);padding:4px 0;">Live consensus target bridge se nahi mila — neeche <strong>Recent Broker Calls (Last 30 Days)</strong> ya <strong>Trendlyne / Gemini AI</strong> check karein.</div>`;
       }
 
-      const relatedNews = state.news.filter(n => matchesWatchlist(n, s)).slice(0, 8);
-      const brokerBuyCount = relatedNews.filter(n => /\bbuy\b|upgrade|outperform|target raised|target hike/i.test(n.title || '')).length;
-      const brokerSellCount = relatedNews.filter(n => /\bsell\b|downgrade|target cut|underperform/i.test(n.title || '')).length;
-      const brokerHoldCount = relatedNews.filter(n => /\bhold\b|neutral/i.test(n.title || '')).length;
+      const buyCnt = brokerCalls.filter(n => parseRating(n.title) === 'BUY').length;
+      const holdCnt = brokerCalls.filter(n => parseRating(n.title) === 'HOLD').length;
+      const sellCnt = brokerCalls.filter(n => parseRating(n.title) === 'SELL').length;
+
+      const brokerCallsHtml = brokerCalls.length
+        ? brokerCalls.map(n => {
+            const rating = parseRating(n.title);
+            const tPrice = parseTargetNum(n.title);
+            const badgeCls = rating === 'BUY' ? 'b-success' : (rating === 'SELL' ? 'b-danger' : 'b-warn');
+            let targetBadge = '';
+            if (tPrice && cmp) {
+              const up = ((tPrice - cmp) / cmp) * 100;
+              targetBadge = `<span class="badge ${up >= 0 ? 'b-success' : 'b-danger'}">Target ₹${tPrice} (${up >= 0 ? '+' : ''}${up.toFixed(1)}%)</span>`;
+            } else if (tPrice) {
+              targetBadge = `<span class="badge b-primary">Target ₹${tPrice}</span>`;
+            }
+            return `<div class="notif-row">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:3px;">
+                <span class="badge ${badgeCls}">${rating}</span>
+                ${targetBadge}
+                <small style="color:var(--muted);margin-left:auto;">${n.dateKey || ''}</small>
+              </div>
+              <a href="${n.link || '#'}" target="_blank" rel="noopener noreferrer">${n.title}</a>
+              <small style="color:var(--muted);">${n.publisher || n.source || ''}</small>
+            </div>`;
+          }).join('')
+        : `<div style="font-size:0.79rem;color:var(--muted);padding:6px 0;">Pichle 30 dino me koi fresh broker call headline saved nahi hai — <strong>Ask Gemini AI</strong> ya <strong>Trendlyne Targets</strong> se latest check karein.</div>`;
+
+      const techHtml = cmp !== null
+        ? `<div class="ai-grid">
+            <div class="ai-stat"><div class="ai-stat-label">Live CMP (NSE)</div><div class="ai-stat-val">₹${cmp.toFixed(2)}</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">Change %</div><div class="ai-stat-val" style="color:${(chgPct || 0) >= 0 ? 'var(--success)' : 'var(--danger)'};">${(chgPct || 0) >= 0 ? '+' : ''}${(chgPct || 0).toFixed(2)}%</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">52W High / Low</div><div class="ai-stat-val" style="font-size:0.84rem;">₹${high52 ? high52.toFixed(1) : '-'} / ₹${low52 ? low52.toFixed(1) : '-'}</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">RSI (14)</div><div class="ai-stat-val" style="color:${rsiVal !== null ? (rsiVal > 70 ? 'var(--danger)' : (rsiVal < 30 ? 'var(--success)' : 'var(--text)')) : 'var(--muted)'};">${rsiVal !== null ? rsiVal.toFixed(1) : '-'} ${rsiVal !== null ? (rsiVal > 70 ? '(OB)' : (rsiVal < 30 ? '(OS)' : '(Neutral)')) : ''}</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">20 DMA Trend</div><div class="ai-stat-val" style="font-size:0.8rem;">${trendNote}</div></div>
+            <div class="ai-stat"><div class="ai-stat-label">3M Support / Resist</div><div class="ai-stat-val" style="font-size:0.8rem;">₹${support3m ? support3m.toFixed(1) : '-'} / ₹${resist3m ? resist3m.toFixed(1) : '-'}</div></div>
+          </div>`
+        : `<div class="card" style="background:var(--surface-2);font-size:0.8rem;">Live price bridge abhi reachable nahi hai — <strong>Google Finance</strong> ya <strong>NSE Quote</strong> button use karein.</div>`;
 
       bodyEl.innerHTML = `
-        ${livePriceHtml}
+        <div style="font-size:0.82rem;font-weight:800;color:#818cf8;margin:4px 0;">📈 Technicals (${dmaBias})</div>
+        ${techHtml}
+
+        <div style="font-size:0.82rem;font-weight:800;color:#34d399;margin:10px 0 4px;">🏢 Fundamentals (Latest Available)</div>
         <div class="ai-grid">
-          <div class="ai-stat"><div class="ai-stat-label">Moving Avg Bias</div><div class="ai-stat-val" style="font-size:0.82rem;">${dmaBias}</div></div>
-          <div class="ai-stat"><div class="ai-stat-label">Recent Broker Buzz (Saved)</div><div class="ai-stat-val" style="font-size:0.82rem;">Buy: ${brokerBuyCount} | Hold: ${brokerHoldCount} | Sell: ${brokerSellCount}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">Market Cap</div><div class="ai-stat-val" style="font-size:0.86rem;">${fund.mcap}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">P/E Ratio</div><div class="ai-stat-val">${fund.pe}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">P/B Ratio</div><div class="ai-stat-val">${fund.pb}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">EPS (TTM)</div><div class="ai-stat-val">${fund.eps}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">ROE</div><div class="ai-stat-val">${fund.roe}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">Debt / Equity</div><div class="ai-stat-val">${fund.de}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">Dividend Yield</div><div class="ai-stat-val">${fund.divYield}</div></div>
         </div>
+
+        <div class="card" style="background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.45);margin-top:10px;">
+          <div class="row">
+            <strong style="font-size:0.85rem;">🎯 Broker Calls &amp; Targets (Last 30 Days Only)</strong>
+            <span class="badge b-warn">Buy: ${buyCnt} | Hold: ${holdCnt} | Sell: ${sellCnt}</span>
+          </div>
+          ${consensusHtml}
+          <div style="margin-top:6px;">${brokerCallsHtml}</div>
+        </div>
+
         <div class="card" style="background:rgba(99,102,241,0.12);border:1px solid #6366f1;margin-top:8px;">
-          <strong style="font-size:0.85rem;">🤖 1-Click Complete AI Fundamental & Target Report</strong>
+          <strong style="font-size:0.85rem;">🤖 1-Click Latest AI Report (Gemini / Perplexity / ChatGPT)</strong>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <a href="${geminiUrl}" target="_blank" rel="noopener noreferrer"><button class="sm" style="background:linear-gradient(135deg,#2563eb,#7c3aed);">✨ Ask Gemini AI</button></a>
             <a href="${perplexityUrl}" target="_blank" rel="noopener noreferrer"><button class="sm" style="background:#0ea5e9;">Ask Perplexity AI</button></a>
             <a href="${chatgptUrl}" target="_blank" rel="noopener noreferrer"><button class="sm" style="background:#10b981;color:#052e16;">Ask ChatGPT</button></a>
             <button class="sec sm" onclick="copyAiResearchPrompt('${s}', '${encodeURIComponent(aiPrompt)}')">📋 Copy AI Prompt</button>
           </div>
         </div>
+
         <div class="card" style="background:var(--surface-2);margin-top:8px;">
-          <strong style="font-size:0.85rem;">🔗 Direct Verified Fundamentals, Filings & Charts</strong>
+          <strong style="font-size:0.85rem;">🔗 Direct Verified Fundamentals, Filings &amp; Charts</strong>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
             <a href="${nseUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">NSE Quote</button></a>
             <a href="${gfSearchUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Google Finance (NSE)</button></a>
@@ -2016,14 +2125,15 @@
             <a href="${trendlyneUrl}" target="_blank" rel="noopener noreferrer"><button class="sec sm">Trendlyne Targets</button></a>
           </div>
         </div>
+
         <div style="margin-top:10px;">
-          <strong style="font-size:0.85rem;">📰 Recent News & Corporate Actions (${s})</strong>
+          <strong style="font-size:0.85rem;">📰 Recent News (${s} — Last 30 Days)</strong>
           ${relatedNews.length
-            ? relatedNews.map(n => `<div class="notif-row"><a href="${n.link || '#'}" target="_blank" rel="noopener noreferrer">${n.title}</a><small style="color:var(--muted);">${n.dateKey} • ${n.publisher || n.source}</small></div>`).join('')
-            : `<div style="font-size:0.8rem;color:var(--muted);padding:6px 0;">Abhi saved news kam hai — Watchlist News tab me Refresh karein.</div>`}
+            ? relatedNews.slice(0, 6).map(n => `<div class="notif-row"><a href="${n.link || '#'}" target="_blank" rel="noopener noreferrer">${n.title}</a><small style="color:var(--muted);">${n.dateKey} • ${n.publisher || n.source}</small></div>`).join('')
+            : `<div style="font-size:0.8rem;color:var(--muted);padding:6px 0;">Pichle 30 dino me koi news saved nahi hai — Watchlist News tab me Refresh karein.</div>`}
         </div>
         <div style="font-size:0.72rem;color:var(--muted);margin-top:8px;">
-          *AI research links, RSI(14) & technical levels are for educational/informational reference only, not certified investment advice.
+          *AI summary, fundamentals, RSI(14) &amp; broker targets are for educational/informational reference only, not certified investment advice.
         </div>
       `;
     }
