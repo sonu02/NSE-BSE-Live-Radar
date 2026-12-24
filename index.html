@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NSE/BSE Live Radar v74 • Live RSS Multi-Proxy Fix</title>
+  <title>NSE/BSE Live Radar v75 • Live RSS Multi-Proxy Fix</title>
   <link rel="manifest" href="manifest.json" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -373,7 +373,7 @@
   <header>
     <div class="header-inner">
       <div>
-        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v74-complete-tech-fund</span></h1>
+        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v75-fund-proxy-fix</span></h1>
         <p>Latest-First Announcements, Broker Targets & Verified Original Source Links</p>
       </div>
       <div class="row">
@@ -1890,7 +1890,7 @@
       if (!bg || !titleEl || !bodyEl) return;
 
       titleEl.textContent = `✨ AI Complete Analysis: ${s} (NSE/BSE)`;
-      bodyEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);">Loading complete Technicals (EMA/SMA/RSI/MACD/ATR), Fundamentals (Screener/Yahoo/GAS), Broker Targets &amp; Verdict for <strong>${s}</strong>...</div>`;
+      bodyEl.innerHTML = `<div style="padding:18px;text-align:center;color:var(--muted);">Fetching live Technicals, Fundamentals (Screener/Yahoo/GAS), Broker Targets &amp; Verdict for <strong>${s}</strong>...</div>`;
       bg.classList.add('open');
 
       const gfSearchUrl = `https://www.google.com/finance/quote/${encodeURIComponent(s)}:NSE`;
@@ -1901,30 +1901,37 @@
       const tickertapeUrl = `https://www.tickertape.in/search?q=${encodeURIComponent(s)}`;
       const nseUrl = `https://www.nseindia.com/get-quotes/equity?symbol=${encodeURIComponent(s)}`;
 
-      const aiPrompt = `Give a complete, institutional-grade Technical & Fundamental Analysis of ${s} (NSE/BSE, latest 2026 data): 1) Technicals: CMP, RSI(14), MACD signal, 20/50/200 DMA, ATR/volatility, 52W High/Low, Support & Resistance, breakout/breakdown setup. 2) Fundamentals: Market Cap, P/E, P/B, EV/EBITDA, ROE, ROCE, Debt/Equity, Operating Margin, Revenue/PAT YoY & QoQ growth, promoter holding & pledges. 3) Broker Targets (last 30-90 days): Buy/Hold/Sell consensus, target ₹, upside/downside %. 4) Key catalysts, red flags & risk-reward verdict.`;
+      const aiPrompt = `Give a complete, institutional-grade Technical & Fundamental Analysis of ${s} (NSE/BSE, latest 2026 data): 1) Technicals: CMP, RSI(14), MACD signal, 20/50/200 DMA, ATR/volatility, 52W High/Low, Support & Resistance. 2) Fundamentals: Market Cap, P/E, P/B, ROE, ROCE, Debt/Equity, Dividend Yield, Promoter Holding, Face Value. 3) Broker Targets (last 30-90 days): Buy/Hold/Sell consensus, target ₹, upside/downside %. 4) Key catalysts, risks & verdict.`;
       const geminiUrl = `https://gemini.google.com/app?q=${encodeURIComponent(aiPrompt)}`;
       const perplexityUrl = `https://www.perplexity.ai/search?q=${encodeURIComponent(aiPrompt)}`;
       const chatgptUrl = `https://chatgpt.com/?q=${encodeURIComponent(aiPrompt)}`;
 
-      const gas = (state && state.gasProxyUrl || '').trim();
-      const wrapProxyList = (targetUrl) => [
-        ...(gas ? [`${gas}${gas.includes('?') ? '&' : '?'}url=${encodeURIComponent(targetUrl)}`] : []),
-        `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
-        `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
-        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`
-      ];
+      const ALIASES = {
+        'VEDANTA': 'VEDL', 'VEDANTA LTD': 'VEDL', 'VEDL': 'VEDL',
+        'APOLLO MICRO SYSTEMS': 'APOLLO', 'APOLLO MICRO': 'APOLLO',
+        'L&T': 'LT', 'M&M': 'MM', 'ZOMATO': 'ETERNAL'
+      };
+      const clean = (ALIASES[s] || s).replace(/\s+/g, '');
 
-      const fetchAnyText = (url, ms = 7000) => Promise.any(wrapProxyList(url).map(async (ep) => {
-        const ctrl = new AbortController();
-        const t = setTimeout(() => ctrl.abort(), ms);
-        const res = await fetch(ep, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(t));
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return res.text();
-      }));
+      const DEFAULT_GAS = 'https://script.google.com/macros/s/AKfycbwv3Zb1_KcRerajF_DT6r85p3XIabVX7Fo4MyPT9dpyTXELEIde11VBl8oYte1M_-U/exec';
+      const gas = ((state && state.gasProxyUrl) || DEFAULT_GAS).trim();
 
-      const fetchJsonAny = async (url, ms = 7000) => {
-        const txt = await fetchAnyText(url, ms);
-        return JSON.parse(txt);
+      const fetchViaGasOrProxies = async (targetUrl, ms = 7500) => {
+        const eps = [
+          ...(gas ? [`${gas}${gas.includes('?') ? '&' : '?'}url=${encodeURIComponent(targetUrl)}`] : []),
+          `https://api.allorigins.win/raw?url=${encodeURIComponent(targetUrl)}`,
+          `https://corsproxy.io/?${encodeURIComponent(targetUrl)}`,
+          `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(targetUrl)}`
+        ];
+        return Promise.any(eps.map(async (ep) => {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), ms);
+          const res = await fetch(ep, { cache: 'no-store', signal: ctrl.signal }).finally(() => clearTimeout(t));
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const txt = await res.text();
+          if (!txt || txt.length < 40) throw new Error('Empty');
+          return txt;
+        }));
       };
 
       const calcEma = (arr, period) => {
@@ -1934,7 +1941,6 @@
         for (let i = period; i < arr.length; i++) ema = arr[i] * k + ema * (1 - k);
         return ema;
       };
-
       const calcRsi14 = (arr) => {
         if (!arr || arr.length < 15) return null;
         let gains = 0, losses = 0;
@@ -1946,16 +1952,13 @@
         if (avgL === 0) return 100;
         return 100 - (100 / (1 + (avgG / avgL)));
       };
-
       const calcMacd = (arr) => {
         if (!arr || arr.length < 26) return null;
-        const ema12 = calcEma(arr, 12);
-        const ema26 = calcEma(arr, 26);
-        if (ema12 === null || ema26 === null) return null;
-        const macd = ema12 - ema26;
-        return { macd, bias: macd >= 0 ? 'Bullish (MACD > 0)' : 'Bearish (MACD < 0)' };
+        const e12 = calcEma(arr, 12), e26 = calcEma(arr, 26);
+        if (e12 === null || e26 === null) return null;
+        const m = e12 - e26;
+        return { macd: m, bias: m >= 0 ? 'Bullish (MACD > 0)' : 'Bearish (MACD < 0)' };
       };
-
       const fmtCr = (n) => {
         if (typeof n !== 'number' || isNaN(n) || n <= 0) return 'N/A';
         const cr = n / 1e7;
@@ -1968,137 +1971,149 @@
       let chgPct = (state.livePrices && state.livePrices[s] && typeof state.livePrices[s].changePct === 'number') ? state.livePrices[s].changePct : null;
       let high52 = null, low52 = null, rsiVal = null, sma20 = null, sma50 = null, sma200 = null, ema20 = null, macdInfo = null;
       let support3m = null, resist3m = null, atrPct = null, volRatio = null;
-      let fundSource = 'Pending';
+      let fundSource = 'Live Check';
 
       const fund = {
         mcap: 'N/A', pe: 'N/A', pb: 'N/A', eps: 'N/A', divYield: 'N/A',
-        roe: 'N/A', roce: 'N/A', de: 'N/A', opm: 'N/A', bookVal: 'N/A',
-        promoter: 'N/A', faceVal: 'N/A',
+        roe: 'N/A', roce: 'N/A', de: 'N/A', bookVal: 'N/A', promoter: 'N/A', faceVal: 'N/A',
         targetMean: null, targetHigh: null, targetLow: null, recKey: '', analysts: 0
       };
 
-      const clean = s.replace(/\s+/g, '');
-      const chartUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(clean)}.NS?interval=1d&range=1y`;
-      const summaryUrl = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(clean)}.NS?modules=defaultKeyStatistics,financialData,summaryDetail,price`;
-      const screenerApiUrl = `https://www.screener.in/api/company/${encodeURIComponent(clean)}/`;
+      if (navigator.onLine) {
+        // 1. Chart (.NS fallback .BO)
+        for (const sfx of ['.NS', '.BO']) {
+          try {
+            const cUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(clean)}${sfx}?interval=1d&range=1y`;
+            const cJson = JSON.parse(await fetchViaGasOrProxies(cUrl, 7000));
+            const result = cJson?.chart?.result?.[0];
+            const meta = result?.meta;
+            const q = result?.indicators?.quote?.[0] || {};
+            const closes = (q.close || []).filter(v => typeof v === 'number' && !isNaN(v));
+            const highs = (q.high || []).filter(v => typeof v === 'number' && !isNaN(v));
+            const lows = (q.low || []).filter(v => typeof v === 'number' && !isNaN(v));
+            const vols = (q.volume || []).filter(v => typeof v === 'number' && !isNaN(v));
+            if (meta && typeof meta.regularMarketPrice === 'number') {
+              cmp = meta.regularMarketPrice;
+              const prev = meta.chartPreviousClose || meta.previousClose || cmp;
+              chgPct = prev ? ((cmp - prev) / prev) * 100 : 0;
+              high52 = meta.fiftyTwoWeekHigh || (highs.length ? Math.max(...highs) : null);
+              low52 = meta.fiftyTwoWeekLow || (lows.length ? Math.min(...lows) : null);
+              sma20 = closes.length >= 20 ? (closes.slice(-20).reduce((a, b) => a + b, 0) / 20) : null;
+              sma50 = closes.length >= 50 ? (closes.slice(-50).reduce((a, b) => a + b, 0) / 50) : null;
+              sma200 = closes.length >= 200 ? (closes.slice(-200).reduce((a, b) => a + b, 0) / 200) : null;
+              ema20 = calcEma(closes, 20);
+              rsiVal = calcRsi14(closes);
+              macdInfo = calcMacd(closes);
+              const recentC = closes.slice(-63);
+              if (recentC.length >= 5) { support3m = Math.min(...recentC); resist3m = Math.max(...recentC); }
+              if (highs.length >= 14 && lows.length >= 14 && cmp > 0) {
+                const sliceH = highs.slice(-14), sliceL = lows.slice(-14);
+                let sumTr = 0;
+                for (let i = 0; i < 14; i++) sumTr += Math.max(0, sliceH[i] - sliceL[i]);
+                atrPct = ((sumTr / 14) / cmp) * 100;
+              }
+              if (vols.length >= 20) {
+                const avgV = vols.slice(-21, -1).reduce((a, b) => a + b, 0) / 20;
+                const lastV = vols[vols.length - 1];
+                if (avgV > 0) volRatio = lastV / avgV;
+              }
+              state.livePrices[s] = { price: cmp, prevClose: prev, changePct: chgPct, high52, low52, updatedAt: Date.now() };
+              break;
+            }
+          } catch {}
+        }
 
-      const [chartRes, sumRes, scrRes] = await Promise.allSettled([
-        navigator.onLine ? fetchJsonAny(chartUrl, 7000) : Promise.reject('offline'),
-        navigator.onLine ? fetchJsonAny(summaryUrl, 7000) : Promise.reject('offline'),
-        navigator.onLine ? fetchAnyText(screenerUrl, 7500) : Promise.reject('offline')
-      ]);
+        // 2. Screener.in HTML (consolidated then standalone)
+        for (const path of [`/company/${encodeURIComponent(clean)}/consolidated/`, `/company/${encodeURIComponent(clean)}/`]) {
+          try {
+            const scrTxt = await fetchViaGasOrProxies(`https://www.screener.in${path}`, 7500);
+            const pick = (lbl) => {
+              const m = scrTxt.match(new RegExp(`class="name">\s*(?:${lbl})\s*</span>[\s\S]*?class="number">([^<]+)</span>`, 'i'));
+              return m ? m[1].trim() : null;
+            };
+            const mcap = pick('Market Cap');
+            const pe = pick('Stock P/E|P/E');
+            const bv = pick('Book Value');
+            const div = pick('Dividend Yield');
+            const roce = pick('ROCE');
+            const roe = pick('ROE');
+            const fv = pick('Face Value');
+            const prom = scrTxt.match(/Promoters[:\s]*([0-9.]+)%?/i);
+            const debt = scrTxt.match(/Debt to equity[:\s]*([0-9.]+)/i);
+            if (mcap || roce || pe) {
+              if (mcap) fund.mcap = `₹${mcap} Cr`;
+              if (pe) fund.pe = pe;
+              if (bv) fund.bookVal = `₹${bv}`;
+              if (div) fund.divYield = `${div}%`;
+              if (roce) fund.roce = `${roce}%`;
+              if (roe) fund.roe = `${roe}%`;
+              if (fv) fund.faceVal = `₹${fv}`;
+              if (prom) fund.promoter = `${prom[1]}%`;
+              if (debt) fund.de = debt[1];
+              fundSource = 'Screener.in';
+              break;
+            }
+          } catch {}
+        }
 
-      if (chartRes.status === 'fulfilled') {
-        const result = chartRes.value?.chart?.result?.[0];
-        const meta = result?.meta;
-        const q = result?.indicators?.quote?.[0] || {};
-        const closes = (q.close || []).filter(v => typeof v === 'number' && !isNaN(v));
-        const highs = (q.high || []).filter(v => typeof v === 'number' && !isNaN(v));
-        const lows = (q.low || []).filter(v => typeof v === 'number' && !isNaN(v));
-        const vols = (q.volume || []).filter(v => typeof v === 'number' && !isNaN(v));
-        if (meta && typeof meta.regularMarketPrice === 'number') {
-          cmp = meta.regularMarketPrice;
-          const prev = meta.chartPreviousClose || meta.previousClose || cmp;
-          chgPct = prev ? ((cmp - prev) / prev) * 100 : 0;
-          high52 = meta.fiftyTwoWeekHigh || (highs.length ? Math.max(...highs) : null);
-          low52 = meta.fiftyTwoWeekLow || (lows.length ? Math.min(...lows) : null);
-          sma20 = closes.length >= 20 ? (closes.slice(-20).reduce((a, b) => a + b, 0) / 20) : null;
-          sma50 = closes.length >= 50 ? (closes.slice(-50).reduce((a, b) => a + b, 0) / 50) : null;
-          sma200 = closes.length >= 200 ? (closes.slice(-200).reduce((a, b) => a + b, 0) / 200) : null;
-          ema20 = calcEma(closes, 20);
-          rsiVal = calcRsi14(closes);
-          macdInfo = calcMacd(closes);
-          const recentC = closes.slice(-63);
-          if (recentC.length >= 5) {
-            support3m = Math.min(...recentC);
-            resist3m = Math.max(...recentC);
-          }
-          if (highs.length >= 14 && lows.length >= 14 && cmp > 0) {
-            const sliceH = highs.slice(-14), sliceL = lows.slice(-14);
-            let sumTr = 0;
-            for (let i = 0; i < 14; i++) sumTr += Math.max(0, sliceH[i] - sliceL[i]);
-            atrPct = ((sumTr / 14) / cmp) * 100;
-          }
-          if (vols.length >= 20) {
-            const avgV = vols.slice(-21, -1).reduce((a, b) => a + b, 0) / 20;
-            const lastV = vols[vols.length - 1];
-            if (avgV > 0) volRatio = lastV / avgV;
-          }
-          state.livePrices[s] = { price: cmp, prevClose: prev, changePct: chgPct, high52, low52, updatedAt: Date.now() };
+        // 3. Yahoo quoteSummary enrichment
+        try {
+          const sumUrl = `https://query1.finance.yahoo.com/v10/finance/quoteSummary/${encodeURIComponent(clean)}.NS?modules=defaultKeyStatistics,financialData,summaryDetail,price`;
+          const qs = JSON.parse(await fetchViaGasOrProxies(sumUrl, 7000))?.quoteSummary?.result?.[0] || {};
+          const fd = qs.financialData || {}, sd = qs.summaryDetail || {}, ks = qs.defaultKeyStatistics || {}, pr = qs.price || {};
+          if (fund.mcap === 'N/A' && (pr.marketCap?.raw || sd.marketCap?.raw)) fund.mcap = fmtCr(pr.marketCap?.raw || sd.marketCap?.raw);
+          if (fund.pe === 'N/A' && sd.trailingPE?.raw) fund.pe = sd.trailingPE.raw.toFixed(1);
+          if (fund.pb === 'N/A' && ks.priceToBook?.raw) fund.pb = ks.priceToBook.raw.toFixed(2);
+          if (fund.eps === 'N/A' && ks.trailingEps?.raw) fund.eps = `₹${ks.trailingEps.raw.toFixed(2)}`;
+          if (fund.divYield === 'N/A' && sd.dividendYield?.raw) fund.divYield = `${(sd.dividendYield.raw * 100).toFixed(2)}%`;
+          if (fund.roe === 'N/A' && fd.returnOnEquity?.raw) fund.roe = `${(fd.returnOnEquity.raw * 100).toFixed(1)}%`;
+          if (fund.de === 'N/A' && fd.debtToEquity?.raw) fund.de = (fd.debtToEquity.raw / 100).toFixed(2);
+          if (fund.bookVal === 'N/A' && ks.bookValue?.raw) fund.bookVal = `₹${ks.bookValue.raw.toFixed(1)}`;
+          if (fd.targetMeanPrice?.raw) fund.targetMean = fd.targetMeanPrice.raw;
+          if (fd.targetHighPrice?.raw) fund.targetHigh = fd.targetHighPrice.raw;
+          if (fd.targetLowPrice?.raw) fund.targetLow = fd.targetLowPrice.raw;
+          if (fd.recommendationKey) fund.recKey = String(fd.recommendationKey).replace(/_/g, ' ').toUpperCase();
+          if (fd.numberOfAnalystOpinions?.raw) fund.analysts = fd.numberOfAnalystOpinions.raw;
+          if (fundSource === 'Live Check' && fund.mcap !== 'N/A') fundSource = 'Yahoo Finance';
+        } catch {}
+
+        // 4. Google Finance HTML fallback for P/E & Market Cap if still N/A
+        if (fund.pe === 'N/A' || fund.mcap === 'N/A') {
+          try {
+            const gfTxt = await fetchViaGasOrProxies(`https://www.google.com/finance/quote/${encodeURIComponent(clean)}:NSE`, 7000);
+            const peM = gfTxt.match(/P\/E ratio<\/div>[\s\S]*?>([0-9.]+)</i);
+            const mcM = gfTxt.match(/Market cap<\/div>[\s\S]*?>₹?([0-9.,]+\s*[TBMKLCr]*)</i);
+            if (fund.pe === 'N/A' && peM) fund.pe = peM[1];
+            if (fund.mcap === 'N/A' && mcM) fund.mcap = mcM[1];
+            if (peM || mcM) fundSource = fundSource === 'Live Check' ? 'Google Finance' : fundSource + ' + GF';
+          } catch {}
         }
       }
 
-      if (sumRes.status === 'fulfilled') {
-        const qs = sumRes.value?.quoteSummary?.result?.[0] || {};
-        const fd = qs.financialData || {};
-        const sd = qs.summaryDetail || {};
-        const ks = qs.defaultKeyStatistics || {};
-        const pr = qs.price || {};
-        if (pr.marketCap?.raw || sd.marketCap?.raw) { fund.mcap = fmtCr(pr.marketCap?.raw || sd.marketCap?.raw); fundSource = 'Yahoo Finance'; }
-        if (sd.trailingPE?.raw) fund.pe = sd.trailingPE.raw.toFixed(1);
-        if (ks.priceToBook?.raw) fund.pb = ks.priceToBook.raw.toFixed(2);
-        if (ks.trailingEps?.raw) fund.eps = `₹${ks.trailingEps.raw.toFixed(2)}`;
-        if (sd.dividendYield?.raw) fund.divYield = `${(sd.dividendYield.raw * 100).toFixed(2)}%`;
-        if (fd.returnOnEquity?.raw) fund.roe = `${(fd.returnOnEquity.raw * 100).toFixed(1)}%`;
-        if (fd.debtToEquity?.raw) fund.de = (fd.debtToEquity.raw / 100).toFixed(2);
-        if (ks.bookValue?.raw) fund.bookVal = `₹${ks.bookValue.raw.toFixed(1)}`;
-        if (fd.targetMeanPrice?.raw) fund.targetMean = fd.targetMeanPrice.raw;
-        if (fd.targetHighPrice?.raw) fund.targetHigh = fd.targetHighPrice.raw;
-        if (fd.targetLowPrice?.raw) fund.targetLow = fd.targetLowPrice.raw;
-        if (fd.recommendationKey) fund.recKey = String(fd.recommendationKey).replace(/_/g, ' ').toUpperCase();
-        if (fd.numberOfAnalystOpinions?.raw) fund.analysts = fd.numberOfAnalystOpinions.raw;
-      }
+      // Compute P/B if CMP & Book Value exist
+      const bvNum = parseFloat(String(fund.bookVal || '').replace(/[^0-9.]/g, ''));
+      if (fund.pb === 'N/A' && cmp && !isNaN(bvNum) && bvNum > 0) fund.pb = (cmp / bvNum).toFixed(2);
 
-      // Screener.in HTML fallback/enrichment for Indian fundamentals (ROE, ROCE, OPM, Promoter %, P/E, Market Cap)
-      if (scrRes.status === 'fulfilled') {
-        const htmlTxt = scrRes.value || '';
-        const pickMetric = (labelRe) => {
-          const m = htmlTxt.match(new RegExp(`<span class="name">\s*(?:${labelRe})\s*</span>[\s\S]*?<span class="number">([^<]+)</span>`, 'i'));
-          return m ? m[1].trim() : null;
-        };
-        const scMcap = pickMetric('Market Cap');
-        const scPe = pickMetric('Stock P/E|P/E');
-        const scBv = pickMetric('Book Value');
-        const scDiv = pickMetric('Dividend Yield');
-        const scRoce = pickMetric('ROCE');
-        const scRoe = pickMetric('ROE');
-        const scFace = pickMetric('Face Value');
-        const scProm = htmlTxt.match(/Promoters[:\s]*([0-9.]+)%?/i);
-        const scDebt = htmlTxt.match(/Debt to equity[:\s]*([0-9.]+)/i);
-
-        if (fund.mcap === 'N/A' && scMcap) fund.mcap = `₹${scMcap} Cr`;
-        if (fund.pe === 'N/A' && scPe) fund.pe = scPe;
-        if (fund.bookVal === 'N/A' && scBv) fund.bookVal = `₹${scBv}`;
-        if (fund.divYield === 'N/A' && scDiv) fund.divYield = `${scDiv}%`;
-        if (scRoce) fund.roce = `${scRoce}%`;
-        if (fund.roe === 'N/A' && scRoe) fund.roe = `${scRoe}%`;
-        if (scFace) fund.faceVal = `₹${scFace}`;
-        if (scProm) fund.promoter = `${scProm[1]}%`;
-        if (fund.de === 'N/A' && scDebt) fund.de = scDebt[1];
-        if (scMcap || scRoce || scPe) fundSource = (fundSource === 'Yahoo Finance') ? 'Yahoo + Screener.in' : 'Screener.in';
-      }
-
-      // Compute Technical & Fundamental Scorecard
+      // Scorecards
       let techScore = 0, techMax = 0;
       if (cmp && sma20) { techMax += 2; if (cmp > sma20) techScore += 2; }
       if (cmp && sma50) { techMax += 2; if (cmp > sma50) techScore += 2; }
       if (cmp && sma200) { techMax += 2; if (cmp > sma200) techScore += 2; }
       if (rsiVal !== null) { techMax += 2; if (rsiVal >= 45 && rsiVal <= 70) techScore += 2; else if (rsiVal < 35) techScore += 1; }
       if (macdInfo) { techMax += 2; if (macdInfo.macd >= 0) techScore += 2; }
-      const techVerdict = techMax ? (techScore / techMax >= 0.7 ? 'Bullish Setup' : (techScore / techMax >= 0.4 ? 'Mixed / Sideways' : 'Bearish Pressure')) : 'Pending';
+      const techVerdict = techMax ? (techScore / techMax >= 0.7 ? 'Bullish Setup' : (techScore / techMax >= 0.4 ? 'Mixed / Sideways' : 'Bearish Pressure')) : 'Use Chart Link';
 
       let fundScore = 0, fundMax = 0;
-      const peNum = parseFloat(fund.pe);
-      const roeNum = parseFloat(fund.roe);
-      const roceNum = parseFloat(fund.roce);
-      const deNum = parseFloat(fund.de);
+      const peNum = parseFloat(String(fund.pe).replace(/[^0-9.]/g, ''));
+      const roeNum = parseFloat(String(fund.roe).replace(/[^0-9.]/g, ''));
+      const roceNum = parseFloat(String(fund.roce).replace(/[^0-9.]/g, ''));
+      const deNum = parseFloat(String(fund.de).replace(/[^0-9.]/g, ''));
       if (!isNaN(peNum) && peNum > 0) { fundMax += 2; if (peNum <= 35) fundScore += 2; else if (peNum <= 60) fundScore += 1; }
       if (!isNaN(roeNum)) { fundMax += 2; if (roeNum >= 15) fundScore += 2; else if (roeNum >= 10) fundScore += 1; }
       if (!isNaN(roceNum)) { fundMax += 2; if (roceNum >= 16) fundScore += 2; else if (roceNum >= 12) fundScore += 1; }
       if (!isNaN(deNum)) { fundMax += 2; if (deNum <= 0.6) fundScore += 2; else if (deNum <= 1.2) fundScore += 1; }
-      const fundVerdict = fundMax ? (fundScore / fundMax >= 0.7 ? 'Strong Quality' : (fundScore / fundMax >= 0.4 ? 'Average Quality' : 'Weak / Stretched')) : 'Check Screener.in';
+      const fundVerdict = fundMax ? (fundScore / fundMax >= 0.7 ? 'Strong Quality' : (fundScore / fundMax >= 0.4 ? 'Average Quality' : 'Weak / Stretched')) : 'Use Screener.in';
 
-      // Recent 30-day broker targets
       const cutoffMs = Date.now() - (30 * 24 * 60 * 60 * 1000);
       const parseTargetNum = (txt) => {
         const m = String(txt || '').match(/(?:target(?:\s+price)?|tp|target\s+of|raised\s+to|cut\s+to|set\s+at)\s*(?:rs\.?|inr|₹)?\s*([0-9,]{2,7}(?:\.[0-9]{1,2})?)/i);
@@ -2159,13 +2174,16 @@
           }).join('')
         : `<div style="font-size:0.79rem;color:var(--muted);padding:6px 0;">Pichle 30 dino me koi fresh broker call headline saved nahi hai — <strong>Ask Gemini AI</strong> ya <strong>Trendlyne Targets</strong> check karein.</div>`;
 
+      const dmaBias = (sma20 && sma50) ? (sma20 > sma50 ? 'Golden Bias (20D > 50D)' : 'Bearish Bias (20D < 50D)') : 'N/A';
+      const trendNote = (cmp && sma20) ? (cmp > sma20 ? 'Bullish (>20 DMA)' : 'Weak (<20 DMA)') : 'Monitor';
+
       bodyEl.innerHTML = `
         <div class="ai-grid">
           <div class="ai-stat"><div class="ai-stat-label">Technical Score</div><div class="ai-stat-val" style="color:#818cf8;font-size:0.9rem;">${techScore}/${techMax || 10} • ${techVerdict}</div></div>
           <div class="ai-stat"><div class="ai-stat-label">Fundamental Score</div><div class="ai-stat-val" style="color:#34d399;font-size:0.9rem;">${fundScore}/${fundMax || 8} • ${fundVerdict}</div></div>
         </div>
 
-        <div style="font-size:0.82rem;font-weight:800;color:#818cf8;margin:8px 0 4px;">📈 Complete Technical Analysis</div>
+        <div style="font-size:0.82rem;font-weight:800;color:#818cf8;margin:8px 0 4px;">📈 Complete Technical Analysis (${dmaBias})</div>
         <div class="ai-grid">
           <div class="ai-stat"><div class="ai-stat-label">CMP (NSE)</div><div class="ai-stat-val">${cmp !== null ? '₹' + cmp.toFixed(2) : 'N/A'}</div></div>
           <div class="ai-stat"><div class="ai-stat-label">Day Change %</div><div class="ai-stat-val" style="color:${(chgPct || 0) >= 0 ? 'var(--success)' : 'var(--danger)'};">${chgPct !== null ? (chgPct >= 0 ? '+' : '') + chgPct.toFixed(2) + '%' : 'N/A'}</div></div>
@@ -2175,7 +2193,7 @@
           <div class="ai-stat"><div class="ai-stat-label">50 DMA / 200 DMA</div><div class="ai-stat-val" style="font-size:0.78rem;">${sma50 ? '₹' + sma50.toFixed(1) : '-'} / ${sma200 ? '₹' + sma200.toFixed(1) : '-'}</div></div>
           <div class="ai-stat"><div class="ai-stat-label">52W High / Low</div><div class="ai-stat-val" style="font-size:0.78rem;">${high52 ? '₹' + high52.toFixed(1) : '-'} / ${low52 ? '₹' + low52.toFixed(1) : '-'}</div></div>
           <div class="ai-stat"><div class="ai-stat-label">3M Support / Resist</div><div class="ai-stat-val" style="font-size:0.78rem;">${support3m ? '₹' + support3m.toFixed(1) : '-'} / ${resist3m ? '₹' + resist3m.toFixed(1) : '-'}</div></div>
-          <div class="ai-stat"><div class="ai-stat-label">ATR (14D) / Vol Ratio</div><div class="ai-stat-val" style="font-size:0.78rem;">${atrPct ? atrPct.toFixed(2) + '%' : '-'} / ${volRatio ? volRatio.toFixed(2) + 'x' : '-'}</div></div>
+          <div class="ai-stat"><div class="ai-stat-label">ATR (14D) / Vol Ratio</div><div class="ai-stat-val" style="font-size:0.78rem;">${atrPct ? atrPct.toFixed(2) + '%' : '-'} / ${volRatio ? volRatio.toFixed(2) + 'x' : '-'} (${trendNote})</div></div>
         </div>
 
         <div style="font-size:0.82rem;font-weight:800;color:#34d399;margin:10px 0 4px;">🏢 Complete Fundamental Analysis (${fundSource})</div>
