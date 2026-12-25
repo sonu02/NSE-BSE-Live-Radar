@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nse-bse-radar-v78-sync-toast-fix';
+const CACHE_NAME = 'nse-bse-radar-v79-two-way-sync-fix';
 const ASSETS = ['./', './index.html', './manifest.json', './icon.svg'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(ASSETS))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))))); self.clients.claim(); });
