@@ -1,17 +1,15 @@
 {
-  "name": "NSE/BSE Live Radar v76",
+  "name": "NSE / BSE Live Radar",
   "short_name": "Live Radar",
-  "description": "NSE/BSE Live Radar v76 — Persistent Watchlist & Pinned Ticker on Chrome reload, safe localStorage backup, and network-first live news/data sync.",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#0b1120",
-  "theme_color": "#1e1b4b",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
   "icons": [
     {
       "src": "icon.svg",
       "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/svg+xml"
     }
   ]
 }
