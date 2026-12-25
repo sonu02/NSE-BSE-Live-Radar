@@ -373,7 +373,7 @@
   <header>
     <div class="header-inner">
       <div>
-        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v78-sync-toast-fix</span></h1>
+        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v79-two-way-sync-fix</span></h1>
         <p>Latest-First Announcements, Broker Targets & Verified Original Source Links</p>
       </div>
       <div class="row">
@@ -1166,10 +1166,12 @@
     }
 
     function buildCloudMeta() {
+      const wlClean = Array.isArray(state.watchlist) ? Array.from(new Set(state.watchlist.map(x => String(x || '').trim().toUpperCase()).filter(Boolean))) : [];
+      const tkClean = Array.isArray(state.tickerStocks) ? Array.from(new Set([...state.tickerStocks.map(x => String(x || '').trim().toUpperCase()).filter(Boolean), ...wlClean])) : wlClean.slice();
       return {
-        watchlist: Array.isArray(state.watchlist) ? state.watchlist : [],
+        watchlist: wlClean,
         deletedWatchlist: Array.isArray(state.deletedWatchlist) ? state.deletedWatchlist : [],
-        tickerStocks: Array.isArray(state.tickerStocks) ? state.tickerStocks : [],
+        tickerStocks: tkClean,
         hiddenTickerStocks: Array.isArray(state.hiddenTickerStocks) ? state.hiddenTickerStocks : [],
         tickerSpeed: state.tickerSpeed || 12,
         tickerColor: state.tickerColor || 'dark',
@@ -1236,27 +1238,35 @@
         const remote = res.data;
         const remoteTs = Number(remote.updatedAt || 0);
         const localTs = Number(state.cloudUpdatedAt || 0);
-        if (remoteTs <= localTs) return false;
+        const remoteWlArr = Array.isArray(remote.watchlist) ? remote.watchlist.map(x => String(x || '').trim().toUpperCase()).filter(Boolean) : [];
+        const localWlArr = Array.isArray(state.watchlist) ? state.watchlist.map(x => String(x || '').trim().toUpperCase()).filter(Boolean) : [];
+        const wlDiffers = JSON.stringify(remoteWlArr.slice().sort()) !== JSON.stringify(localWlArr.slice().sort());
+        if (remoteTs < localTs && !wlDiffers) return false;
+        if (remoteTs === localTs && !wlDiffers) return false;
 
         let changed = false;
+        const prevWl = Array.isArray(state.watchlist) ? state.watchlist.map(x => String(x || '').trim().toUpperCase()).filter(Boolean) : [];
         if (Array.isArray(remote.deletedWatchlist)) {
           const mergedDel = Array.from(new Set([...(state.deletedWatchlist || []), ...remote.deletedWatchlist].map(x => String(x || '').trim().toUpperCase()).filter(Boolean)));
           state.deletedWatchlist = mergedDel;
         }
+        const delSet = new Set((state.deletedWatchlist || []).map(x => String(x || '').trim().toUpperCase()));
         if (Array.isArray(remote.watchlist)) {
-          const delSet = new Set((state.deletedWatchlist || []).map(x => String(x || '').trim().toUpperCase()));
           const cleanedRemote = Array.from(new Set(remote.watchlist.map(x => String(x || '').trim().toUpperCase()).filter(x => x && !delSet.has(x))));
-          if (JSON.stringify(cleanedRemote) !== JSON.stringify(state.watchlist)) {
-            state.watchlist = cleanedRemote;
+          const mergedWl = Array.from(new Set([...cleanedRemote, ...prevWl.filter(x => !delSet.has(x))]));
+          if (JSON.stringify(mergedWl) !== JSON.stringify(prevWl)) {
+            state.watchlist = mergedWl;
             changed = true;
           }
         }
-        if (Array.isArray(remote.tickerStocks) && JSON.stringify(remote.tickerStocks) !== JSON.stringify(state.tickerStocks)) {
-          state.tickerStocks = remote.tickerStocks;
+        const curWlSet = new Set((state.watchlist || []).map(x => String(x || '').trim().toUpperCase()));
+        const remoteHidden = Array.isArray(remote.hiddenTickerStocks) ? remote.hiddenTickerStocks.map(x => String(x || '').trim().toUpperCase()).filter(Boolean) : [];
+        state.hiddenTickerStocks = Array.from(new Set([...(state.hiddenTickerStocks || []), ...remoteHidden])).filter(x => !curWlSet.has(x) || !Array.isArray(remote.watchlist) || remote.watchlist.map(z => String(z || '').trim().toUpperCase()).includes(x));
+        const baseTicker = Array.isArray(remote.tickerStocks) ? remote.tickerStocks.map(x => String(x || '').trim().toUpperCase()).filter(x => x && !delSet.has(x)) : (state.tickerStocks || []);
+        const mergedTicker = Array.from(new Set([...baseTicker, ...Array.from(curWlSet)])).filter(x => !(state.hiddenTickerStocks || []).includes(x));
+        if (JSON.stringify(mergedTicker) !== JSON.stringify(state.tickerStocks || [])) {
+          state.tickerStocks = mergedTicker;
           changed = true;
-        }
-        if (Array.isArray(remote.hiddenTickerStocks)) {
-          state.hiddenTickerStocks = remote.hiddenTickerStocks;
         }
         if (remote.tickerSpeed && remote.tickerSpeed !== state.tickerSpeed) {
           state.tickerSpeed = remote.tickerSpeed;
