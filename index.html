@@ -373,7 +373,7 @@
   <header>
     <div class="header-inner">
       <div>
-        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v76-fund-resilient-fix</span></h1>
+        <h1><span class="live-dot" id="liveDot"></span> NSE / BSE Live Radar <span style="font-size:0.7rem;background:#10b981;color:#052e16;padding:2px 7px;border-radius:99px;font-weight:900;">v78-sync-toast-fix</span></h1>
         <p>Latest-First Announcements, Broker Targets & Verified Original Source Links</p>
       </div>
       <div class="row">
@@ -1245,7 +1245,7 @@
         }
         if (Array.isArray(remote.watchlist)) {
           const delSet = new Set((state.deletedWatchlist || []).map(x => String(x || '').trim().toUpperCase()));
-          const cleanedRemote = remote.watchlist.filter(x => !delSet.has(String(x || '').trim().toUpperCase()));
+          const cleanedRemote = Array.from(new Set(remote.watchlist.map(x => String(x || '').trim().toUpperCase()).filter(x => x && !delSet.has(x))));
           if (JSON.stringify(cleanedRemote) !== JSON.stringify(state.watchlist)) {
             state.watchlist = cleanedRemote;
             changed = true;
@@ -2315,6 +2315,10 @@
 
     function toggleNotifDrawer(forceState) {
       const bg = document.getElementById('notifModalBg');
+      const toastWrap = document.getElementById('toastWrap');
+      if (toastWrap && toastWrap.children.length && !toastWrap.contains(e.target)) {
+        hideAllToasts();
+      }
       const drawer = document.getElementById('notifDrawer');
       if (!bg) return;
       const isOpen = typeof forceState === 'boolean' ? forceState : !bg.classList.contains('open');
@@ -2422,11 +2426,16 @@
       }
     }
 
+    function hideAllToasts() {
+      const wrap = document.getElementById('toastWrap');
+      if (wrap) wrap.innerHTML = '';
+    }
     function showToast(item) {
       const wrap = document.getElementById('toastWrap');
       if (!wrap) return;
       const el = document.createElement('div');
       el.className = 'toast';
+      el.onclick = (ev) => { ev.stopPropagation(); el.remove(); };
       el.innerHTML = `
         <div class="row" style="margin-bottom:4px;">
           <span class="badge ${catBadge(item.category)}">${item.category}</span>
@@ -3445,6 +3454,7 @@
         if (!Array.isArray(state.tickerStocks)) state.tickerStocks = [];
         if (!state.tickerStocks.includes(val)) state.tickerStocks.push(val);
         save();
+        if (typeof pushCloudState === 'function') pushCloudState(true);
         fetchLiveTickerPrices();
         showToast({ category: 'Market News', ts: Date.now(), title: `${val} added to Watchlist & Ticker! Fetching live news...`, publisher: 'Watchlist' });
         fetchWatchlistStockNews(val, true).then(added => {
@@ -3470,6 +3480,7 @@
         if (!Array.isArray(state.tickerStocks)) state.tickerStocks = [];
         if (!state.tickerStocks.includes(val)) state.tickerStocks.push(val);
         save();
+        if (typeof pushCloudState === 'function') pushCloudState(true);
         fetchLiveTickerPrices();
         showToast({ category: 'Market News', ts: Date.now(), title: `${val} added to Watchlist & Ticker! Fetching live news...`, publisher: 'Watchlist' });
         fetchWatchlistStockNews(val, true).then(added => {
@@ -3644,6 +3655,12 @@
     // Check for day rollover every 60 seconds
     setInterval(() => checkDayRollover(true), 60000);
 
+    document.addEventListener('pointerdown', (e) => {
+      const toastWrap = document.getElementById('toastWrap');
+      if (toastWrap && toastWrap.children.length && !toastWrap.contains(e.target)) {
+        hideAllToasts();
+      }
+    }, { passive: true });
     // Boot
     if (state.light) { document.body.classList.add('light'); document.getElementById('themeBtn').textContent = '🌙'; }
     document.getElementById('pollIntervalSel').value = String(state.pollMs);
